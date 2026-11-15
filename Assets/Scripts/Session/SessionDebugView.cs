@@ -4,11 +4,12 @@ using UnityEngine;
 public sealed class SessionDebugView : MonoBehaviour
 {
     [SerializeField] private SessionController session;
+    [SerializeField] private PlanchetteAnimator planchette;
     private bool journal;
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(12, 12, 295, 190), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(12, 12, 295, 248), GUI.skin.box);
         string phase = session.State switch
         {
             GameState.Introduction => "Знакомство",
@@ -24,6 +25,15 @@ public sealed class SessionDebugView : MonoBehaviour
         GUI.enabled = session.IsStoryPhase && !session.IsPaused;
         if (GUILayout.Button("Следующая фаза (отладка)"))
             session.AdvanceDebugPhase();
+        if (planchette != null)
+        {
+            GUI.enabled = session.CanSelectChoice && !planchette.IsPlaying;
+            if (GUILayout.Button("АННА (проверка планшетки)"))
+                planchette.Play("АННА");
+            GUI.enabled = session.CanSelectChoice && planchette.IsPlaying;
+            if (GUILayout.Button("Далее"))
+                planchette.Finish();
+        }
         GUI.enabled = session.CanUseJournal;
         if (GUILayout.Button(journal ? "Закрыть журнал" : "Открыть журнал"))
             journal = !journal;
