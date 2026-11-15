@@ -14,6 +14,7 @@ public sealed class RoomPlacementService : MonoBehaviour
     public Pose PreviewPose => manualPlacement.Pose;
     public TablePlacement? CurrentPlacement { get; private set; }
     public event Action<TablePlacement> PlacementConfirmed;
+    public event Action PlacementCleared;
 
     private void Awake() => BeginManualPlacement();
 
@@ -23,6 +24,7 @@ public sealed class RoomPlacementService : MonoBehaviour
         CurrentPlacement = null;
         preview.SetActive(false);
         board.SetActive(false);
+        PlacementCleared?.Invoke();
     }
 
     public bool SelectSurface(Ray ray, float height, Vector3 playerPosition)
