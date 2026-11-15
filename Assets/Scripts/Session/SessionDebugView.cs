@@ -39,7 +39,12 @@ public sealed class SessionDebugView : MonoBehaviour
             journal = !journal;
         GUI.enabled = true;
         if (journal && session.CanUseJournal)
-            GUILayout.Label("Журнал пока пуст.");
+        {
+            if (session.Data.disputedClaims.Count == 0)
+                GUILayout.Label("Журнал пока пуст.");
+            foreach (var claim in session.Data.disputedClaims)
+                GUILayout.Label($"{claim.speaker}: {claim.text}");
+        }
         if (GUILayout.Button("Новый сеанс"))
         {
             journal = false;

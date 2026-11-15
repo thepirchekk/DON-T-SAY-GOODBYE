@@ -14,6 +14,7 @@ public sealed class SessionData
     public int ritualStep;
     public string endingId;
     public List<string> dangerAskedIds = new();
+    public List<JournalClaim> disputedClaims = new();
     public bool invitationHeard;
     public bool withdrewOnce;
 }

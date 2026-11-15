@@ -87,6 +87,15 @@ public sealed class SessionController : MonoBehaviour
         SetPhase(GameState.Placement);
     }
 
+    public bool BeginInvestigation()
+    {
+        if (State != GameState.Introduction || IsPaused)
+            return false;
+
+        SetPhase(GameState.Investigation);
+        return true;
+    }
+
 #if UNITY_EDITOR
     public bool AdvanceDebugPhase()
     {

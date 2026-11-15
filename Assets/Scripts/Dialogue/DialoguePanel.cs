@@ -9,22 +9,43 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private GameObject[] cards;
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh subtitle;
+    [SerializeField] private IntroductionFlow introduction;
 
-    private void OnEnable() => runner.Changed += Refresh;
-    private void OnDisable() => runner.Changed -= Refresh;
+    private void OnEnable()
+    {
+        runner.Changed += Refresh;
+        if (introduction != null)
+            introduction.Changed += Refresh;
+    }
+
+    private void OnDisable()
+    {
+        runner.Changed -= Refresh;
+        if (introduction != null)
+            introduction.Changed -= Refresh;
+    }
 
     public void Submit(int index)
     {
-        if (runner.IsPlaying)
+        if (introduction != null && introduction.AwaitingIntro)
+            introduction.Acknowledge();
+        else if (runner.IsPlaying)
         {
-            if (index == 0)
+            if (index == 0 && (introduction == null || !introduction.IsTraining || !runner.OutputComplete))
                 runner.Advance();
             else if (index == 1)
                 runner.Repeat();
         }
         else if (runner.IsOptional && index == runner.CurrentNode.choices.Length)
         {
-            runner.SkipOptional();
+            if (introduction != null)
+                introduction.OpenN1();
+            else
+                runner.SkipOptional();
+        }
+        else if (runner.IsFinished && introduction != null)
+        {
+            introduction.OpenN1();
         }
         else
         {
@@ -37,12 +58,21 @@ public sealed class DialoguePanel : MonoBehaviour
         if (session.IsPaused)
             return;
 
-        if (runner.IsPlaying)
+        if (introduction != null && introduction.AwaitingIntro)
         {
-            SetCard(0, "Далее");
+            SetCard(0, "Начать сеанс");
+            SetCard(1, null);
+            SetCard(2, null);
+            subtitle.text = Wrap("Это игра. Все голоса и события постановочные. В любой момент можно открыть паузу.", 41);
+        }
+        else if (runner.IsPlaying)
+        {
+            bool training = introduction != null && introduction.IsTraining;
+            SetCard(0, !training || !runner.OutputComplete ? "Далее" : null);
             SetCard(1, "Повторить");
             SetCard(2, null);
-            subtitle.text = Wrap(runner.Subtitle, 41);
+            string text = training ? runner.Subtitle + "\n\n" + introduction.TrainingInstruction : runner.Subtitle;
+            subtitle.text = Wrap(text, 41);
         }
         else if (runner.HasPendingNode)
         {
@@ -54,13 +84,23 @@ public sealed class DialoguePanel : MonoBehaviour
             var choices = runner.CurrentNode.choices;
             for (int i = 0; i < cards.Length; i++)
                 SetCard(i, i < choices.Length ? choices[i].text :
-                    runner.IsOptional && i == choices.Length ? "Пропустить" : null);
-            subtitle.text = runner.IsOptional ? "Дополнительный вопрос" : "";
+                    runner.IsOptional && i == choices.Length ? introduction == null ? "Пропустить" : "Открыть N1" : null);
+            subtitle.text = runner.IsOptional ? "Дополнительный вопрос" :
+                introduction != null && runner.CurrentNode.id == "D01"
+                    ? "Выберите вопрос, затем положите ладонь на отметку." : "";
         }
         else
         {
             ClearCards();
-            subtitle.text = runner.IsFinished ? "Знакомство завершено." : "";
+            if (runner.IsFinished && introduction != null && introduction.HasUnlockedN1)
+            {
+                SetCard(0, introduction.N1Opened ? null : "Открыть N1");
+                subtitle.text = "Рабочая карточка появилась\nу правой кромки доски.";
+            }
+            else
+            {
+                subtitle.text = runner.IsFinished ? "Знакомство завершено." : "";
+            }
         }
     }
 

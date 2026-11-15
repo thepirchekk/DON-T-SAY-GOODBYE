@@ -59,14 +59,18 @@ public sealed class DialogueRunner : MonoBehaviour
     {
         session.OnPhaseChanged += OnPhaseChanged;
         session.OnSessionReset += ClearDialogue;
+        planchette.Completed += OnPlanchetteCompleted;
     }
 
     private void OnDisable()
     {
         session.OnPhaseChanged -= OnPhaseChanged;
         session.OnSessionReset -= ClearDialogue;
+        planchette.Completed -= OnPlanchetteCompleted;
         voice.Stop();
     }
+
+    private void OnPlanchetteCompleted() => Changed?.Invoke();
 
     private void Update()
     {
@@ -174,16 +178,17 @@ public sealed class DialogueRunner : MonoBehaviour
         }
 
         DialogueNode completed = activeNode;
+        bool optional = IsOptional;
         string next = string.IsNullOrEmpty(selectedChoice.nextId) ? completed.nextId : selectedChoice.nextId;
         activeNode = null;
         selectedChoice = null;
         Subtitle = "";
-        NodeCompleted?.Invoke(completed.id);
         if (!string.IsNullOrEmpty(next))
             currentNode = byId[next];
-        else if (!IsOptional)
+        else if (!optional)
             currentNode = byId[optionalNodeId];
-        else
+        NodeCompleted?.Invoke(completed.id);
+        if (optional)
         {
             FinishIntroduction();
             return;
@@ -257,6 +262,9 @@ public sealed class DialogueRunner : MonoBehaviour
             }
             return;
         }
+
+        if (phase == GameState.Investigation && IsOptional)
+            return;
 
         if (phase != GameState.Introduction)
         {
