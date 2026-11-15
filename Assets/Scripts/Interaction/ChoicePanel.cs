@@ -7,6 +7,7 @@ public sealed class ChoicePanel : MonoBehaviour
 {
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private InputRouter router;
+    [SerializeField] private SessionController session;
     [SerializeField] private ContactInput contactInput;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
@@ -28,7 +29,7 @@ public sealed class ChoicePanel : MonoBehaviour
         placement.PlacementCleared += Hide;
         router.ChoiceSelected += OnChoiceSelected;
         router.ResponseStarted += OnResponseStarted;
-        router.PauseChanged += OnPauseChanged;
+        session.OnOverlayChanged += RefreshOverlay;
     }
 
     private void OnDisable()
@@ -37,7 +38,7 @@ public sealed class ChoicePanel : MonoBehaviour
         placement.PlacementCleared -= Hide;
         router.ChoiceSelected -= OnChoiceSelected;
         router.ResponseStarted -= OnResponseStarted;
-        router.PauseChanged -= OnPauseChanged;
+        session.OnOverlayChanged -= RefreshOverlay;
     }
 
 #if UNITY_EDITOR
@@ -94,16 +95,22 @@ public sealed class ChoicePanel : MonoBehaviour
         status.text = $"Тестовый ответ на вопрос {index + 1} начался.";
     }
 
-    private void OnPauseChanged(bool paused)
+    private void RefreshOverlay()
     {
+        if (!ready)
+            return;
+
+        bool paused = session.IsPaused;
         choices.SetActive(!paused);
         pauseLabel.text = paused ? "Продолжить" : "Пауза";
-        if (paused)
+        if (session.IsSafetyPaused)
+            status.text = "Проверьте положение доски.\nЗатем выберите «Продолжить».";
+        else if (paused)
             status.text = "Пауза";
         else if (questionPending)
-            status.text = "Отпустите Grip, вернитесь к отметке и удерживайте Grip.";
+            status.text = session.ContactIdle ? "Вопрос выбран. Вернитесь к отметке." : "Вопрос выбран.";
         else if (responseStarted)
-            status.text = "Тестовый ответ начался.";
+            status.text = session.ContactIdle ? "Связь прервана. Вернитесь к отметке." : "Тестовый ответ начался.";
         else
             SetDefaultStatus();
     }

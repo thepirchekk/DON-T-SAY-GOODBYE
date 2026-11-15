@@ -3,19 +3,20 @@ using UnityEngine;
 
 public sealed class InputRouter : MonoBehaviour
 {
+    [SerializeField] private SessionController session;
+
     private int pendingChoice = -1;
     private int commandFrame = -1;
     private bool contact;
     private bool pendingFromHands;
 
-    public bool IsPaused { get; private set; }
+    public bool IsPaused => session.IsPaused;
     public event Action<int> ChoiceSelected;
     public event Action<int> ResponseStarted;
-    public event Action<bool> PauseChanged;
 
     public bool SelectChoice(int choice, bool allowWithContact = false)
     {
-        if (choice < 0 || IsPaused || (contact && !allowWithContact) ||
+        if (choice < 0 || !session.CanSelectChoice || (contact && !allowWithContact) ||
             pendingChoice >= 0 || commandFrame == Time.frameCount)
             return false;
 
@@ -32,7 +33,7 @@ public sealed class InputRouter : MonoBehaviour
             return false;
 
         contact = active;
-        if (!active || IsPaused || pendingChoice < 0 || commandFrame == Time.frameCount)
+        if (!active || !session.CanAdvanceStory || pendingChoice < 0 || commandFrame == Time.frameCount)
             return false;
 
         int choice = pendingChoice;
@@ -45,12 +46,10 @@ public sealed class InputRouter : MonoBehaviour
 
     public void Pause()
     {
-        if (commandFrame == Time.frameCount)
+        if (commandFrame == Time.frameCount || !session.TryTogglePause())
             return;
 
         commandFrame = Time.frameCount;
-        IsPaused = !IsPaused;
-        PauseChanged?.Invoke(IsPaused);
     }
 
     public void ResetInput()
@@ -58,7 +57,6 @@ public sealed class InputRouter : MonoBehaviour
         pendingChoice = -1;
         pendingFromHands = false;
         contact = false;
-        IsPaused = false;
         commandFrame = Time.frameCount;
     }
 }

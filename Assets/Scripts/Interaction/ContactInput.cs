@@ -7,6 +7,7 @@ public sealed class ContactInput : MonoBehaviour
 
     [SerializeField] private ContactConfig config = new();
     [SerializeField] private InputRouter router;
+    [SerializeField] private SessionController session;
     [SerializeField] private ControllerContactSensor controllerContact;
     [SerializeField] private GameObject controllerInteractors;
     [SerializeField] private GameObject handData;
@@ -23,6 +24,7 @@ public sealed class ContactInput : MonoBehaviour
     private bool rightReady;
     private bool shown;
     private bool editorContactArmed;
+    private bool handContactArmed;
 
     public ContactGate Gate => gate;
     public bool UsesHands => source == Source.Hands;
@@ -35,11 +37,13 @@ public sealed class ContactInput : MonoBehaviour
     private void OnEnable()
     {
         gate.ContactChanged += RouteContact;
+        session.OnSafetyPauseChanged += ResetContactCycle;
     }
 
     private void OnDisable()
     {
         gate.ContactChanged -= RouteContact;
+        session.OnSafetyPauseChanged -= ResetContactCycle;
         StopInput();
     }
 
@@ -120,7 +124,8 @@ public sealed class ContactInput : MonoBehaviour
     {
         bool leftValid = leftPalm.TrySample(config, out bool leftEntry, out bool leftExit);
         bool rightValid = rightPalm.TrySample(config, out bool rightEntry, out bool rightExit);
-        if (contactHand == null)
+        handContactArmed |= (leftValid || rightValid) && !leftEntry && !rightEntry;
+        if (contactHand == null && handContactArmed)
             contactHand = leftEntry ? leftPalm : rightEntry ? rightPalm : null;
 
         bool leftOwns = contactHand == leftPalm;
@@ -157,10 +162,17 @@ public sealed class ContactInput : MonoBehaviour
         rightInteractors.SetActive(false);
         source = next;
         controllerReady = leftReady = rightReady = false;
+        handContactArmed = false;
         contactHand = null;
         gate.Reset();
         router.SetContact(false);
     }
 
-    private void RouteContact(bool active) => router.SetContact(active);
+    private void ResetContactCycle(bool _) => ChangeSource(Source.None);
+
+    private void RouteContact(bool active)
+    {
+        session.SetContactAvailable(active);
+        router.SetContact(active);
+    }
 }

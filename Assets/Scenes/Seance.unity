@@ -1013,6 +1013,7 @@ GameObject:
   - component: {fileID: 598719007}
   - component: {fileID: 598719009}
   - component: {fileID: 598719011}
+  - component: {fileID: 598719012}
   m_Layer: 0
   m_Name: Controller Interaction
   m_TagString: Untagged
@@ -1034,6 +1035,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChoicePanel
   placement: {fileID: 1809567846}
   router: {fileID: 598719010}
+  session: {fileID: 598719012}
   contactInput: {fileID: 598719011}
   boardRoot: {fileID: 2041649296}
   panel: {fileID: 1326787310}
@@ -1085,6 +1087,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 43d97b8d87605de408ef52cad3425a37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InputRouter
+  session: {fileID: 598719012}
 --- !u!114 &598719011
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1109,6 +1112,7 @@ MonoBehaviour:
     minControllerHeight: 0.05
     maxControllerHeight: 0.15
   router: {fileID: 598719010}
+  session: {fileID: 598719012}
   controllerContact: {fileID: 598719009}
   controllerInteractors: {fileID: 980783031}
   handData: {fileID: 674359155}
@@ -1116,6 +1120,19 @@ MonoBehaviour:
   rightPalm: {fileID: 620974514}
   leftInteractors: {fileID: 186967228}
   rightInteractors: {fileID: 358013967}
+--- !u!114 &598719012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 598719006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fcac6243c61ba147b5d848833bc9e28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SessionController
+  placement: {fileID: 1809567846}
 --- !u!1 &620974512
 GameObject:
   m_ObjectHideFlags: 0
