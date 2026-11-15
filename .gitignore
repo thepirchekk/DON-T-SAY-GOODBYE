@@ -5,6 +5,7 @@
 /UserSettings/
 /Build/
 /Builds/
+/.utmp/
 /.vs/
 /*.csproj
 /*.sln
