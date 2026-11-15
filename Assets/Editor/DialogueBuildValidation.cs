@@ -12,7 +12,7 @@ public sealed class DialogueBuildValidation : IPreprocessBuildWithReport
     [MenuItem("Tools/Don't Say Goodbye/Validate dialogue assets")]
     public static void Validate()
     {
-        var nodes = AssetDatabase.FindAssets("t:DialogueNode")
+        var nodes = AssetDatabase.FindAssets("t:DialogueNode").Concat(AssetDatabase.FindAssets("t:EndingDefinition")).Distinct()
             .Select(guid => AssetDatabase.LoadAssetAtPath<DialogueNode>(AssetDatabase.GUIDToAssetPath(guid)))
             .ToArray();
         try

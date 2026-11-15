@@ -12,6 +12,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private DialoguePanel dialoguePanel;
     [SerializeField] private JournalPanel journal;
     [SerializeField] private RitualPanel ritual;
+    [SerializeField] private ResultsPanel results;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject choices;
@@ -35,6 +36,8 @@ public sealed class ChoicePanel : MonoBehaviour
         session.OnOverlayChanged += RefreshOverlay;
         if (journal != null)
             journal.Changed += RefreshOverlay;
+        if (results != null)
+            results.Changed += RefreshOverlay;
     }
 
     private void OnDisable()
@@ -46,18 +49,34 @@ public sealed class ChoicePanel : MonoBehaviour
         session.OnOverlayChanged -= RefreshOverlay;
         if (journal != null)
             journal.Changed -= RefreshOverlay;
+        if (results != null)
+            results.Changed -= RefreshOverlay;
     }
 
 #if UNITY_EDITOR
     private void Update()
     {
-        if (ready && editorCamera != null && Keyboard.current != null && Mouse.current != null)
+        if ((ready || session.State == GameState.Menu) && editorCamera != null && Keyboard.current != null && Mouse.current != null)
             ReadEditorInput();
     }
 #endif
 
     public void SubmitCard(int index)
     {
+        if (session.State == GameState.Menu && results != null)
+        {
+            if (index == -5 && router.TryMenuAction())
+                results.StartSession();
+            else if (index == -6 && router.TryMenuAction())
+                results.Exit();
+            return;
+        }
+        if (session.State == GameState.Results && results != null)
+        {
+            if (index == 0 && router.TryMenuAction())
+                results.ReturnToMenu();
+            return;
+        }
         if (!ready)
             return;
 

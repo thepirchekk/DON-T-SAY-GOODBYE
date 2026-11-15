@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class SessionController : MonoBehaviour
 {
     [SerializeField] private RoomPlacementService placement;
+    [SerializeField] private bool startAtPlacement;
 
     private bool userPaused;
     private bool safetyPaused;
@@ -41,7 +42,13 @@ public sealed class SessionController : MonoBehaviour
         placement.PlacementCleared -= OnPlacementCleared;
     }
 
-    private void Start() => BeginNewSession();
+    private void Start()
+    {
+        if (startAtPlacement)
+            BeginNewSession();
+        else
+            ResetSession();
+    }
 
     private void Update()
     {
@@ -112,6 +119,15 @@ public sealed class SessionController : MonoBehaviour
             return false;
 
         SetPhase(GameState.Ending);
+        return true;
+    }
+
+    public bool BeginResults()
+    {
+        if (State != GameState.Ending || IsPaused || string.IsNullOrEmpty(Data.endingId))
+            return false;
+
+        SetPhase(GameState.Results);
         return true;
     }
 

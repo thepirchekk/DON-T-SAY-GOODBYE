@@ -37,7 +37,7 @@ public sealed class DialogueChoice
 }
 
 [CreateAssetMenu(menuName = "Don't Say Goodbye/Dialogue Node")]
-public sealed class DialogueNode : ScriptableObject
+public class DialogueNode : ScriptableObject
 {
     public string id;
     public string speaker;

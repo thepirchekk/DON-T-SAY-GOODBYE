@@ -12,6 +12,7 @@ public sealed class TablePlacementController : MonoBehaviour
         "Уберите со стола лишние предметы.\nПроверьте, что вся рамка находится\nна поверхности. Не двигайте стол во время игры.";
 
     [SerializeField] private RoomPlacementService placement;
+    [SerializeField] private SessionController session;
     [SerializeField] private OVRCameraRig rig;
     [SerializeField] private Camera playerCamera;
     [SerializeField] private LineRenderer rayView;
@@ -24,6 +25,20 @@ public sealed class TablePlacementController : MonoBehaviour
     private bool hasInitialHeight;
     private string feedback;
     private OVRInput.Controller activeController = OVRInput.Controller.RTouch;
+    private int placementStartFrame;
+
+    private void OnEnable() => session.OnPhaseChanged += OnPhaseChanged;
+    private void OnDisable() => session.OnPhaseChanged -= OnPhaseChanged;
+
+    private void OnPhaseChanged(GameState phase)
+    {
+        if (phase == GameState.Placement)
+            placementStartFrame = Time.frameCount;
+        else
+            rayView.enabled = false;
+
+        instructions.gameObject.SetActive(phase == GameState.Placement || session.IsStoryPhase);
+    }
 
     private void Start()
     {
@@ -45,6 +60,10 @@ public sealed class TablePlacementController : MonoBehaviour
 
     private void Update()
     {
+        if (session.State is not (GameState.Placement or GameState.Introduction or GameState.Investigation or GameState.Finale) ||
+            session.IsPaused || (session.State == GameState.Placement && placementStartFrame == Time.frameCount))
+            return;
+
         if (!ReadInput(out Ray ray, out Vector2 adjust, out bool select,
                 out bool confirm, out bool reset))
         {
@@ -71,8 +90,8 @@ public sealed class TablePlacementController : MonoBehaviour
             return;
         }
 
-        rayView.enabled = !placement.IsConfirmed;
-        if (placement.IsConfirmed)
+        rayView.enabled = session.State == GameState.Placement && !placement.IsConfirmed;
+        if (session.State != GameState.Placement || placement.IsConfirmed)
             return;
 
         float heightDelta = adjust.y * VerticalSpeed * Time.unscaledDeltaTime;

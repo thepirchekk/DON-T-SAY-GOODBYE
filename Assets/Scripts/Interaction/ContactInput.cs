@@ -119,7 +119,7 @@ public sealed class ContactInput : MonoBehaviour
             controllerInteractors.SetActive(controllerReady);
         }
         bool contact = false;
-        bool valid = controllerReady && controllerContact.Sample(config, ref contactController, out contact);
+        bool valid = session.IsStoryPhase && controllerReady && controllerContact.Sample(config, ref contactController, out contact);
         UpdateGate(valid, contact, contact, true);
         if (gate.State is ContactGate.ContactState.NoContact or ContactGate.ContactState.ContactIdle)
             contactController = OVRInput.Controller.None;
@@ -129,6 +129,8 @@ public sealed class ContactInput : MonoBehaviour
     {
         bool leftValid = leftPalm.TrySample(config, out bool leftEntry, out bool leftExit);
         bool rightValid = rightPalm.TrySample(config, out bool rightEntry, out bool rightExit);
+        if (!session.IsStoryPhase)
+            leftEntry = leftExit = rightEntry = rightExit = false;
         handContactArmed |= (leftValid || rightValid) && !leftEntry && !rightEntry;
         if (contactHand == null && handContactArmed)
             contactHand = leftEntry ? leftPalm : rightEntry ? rightPalm : null;

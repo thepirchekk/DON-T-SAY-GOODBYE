@@ -10,6 +10,7 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private IntroductionFlow introduction;
     [SerializeField] private JournalPanel journal;
     [SerializeField] private RitualPanel ritual;
+    [SerializeField] private ResultsPanel results;
 
     private void OnEnable()
     {
@@ -31,7 +32,9 @@ public sealed class DialoguePanel : MonoBehaviour
 
     public void Submit(int index)
     {
-        if (introduction != null && introduction.AwaitingIntro)
+        if (session.State == GameState.Ending && index == 2 && results != null)
+            results.SkipEpilogue();
+        else if (introduction != null && introduction.AwaitingIntro)
             introduction.Acknowledge();
         else if (runner.IsPlaying)
         {
@@ -71,6 +74,11 @@ public sealed class DialoguePanel : MonoBehaviour
             return;
 
         subtitle.characterSize = 0.023f;
+        if (session.State == GameState.Results && results != null)
+        {
+            results.Refresh();
+            return;
+        }
 
         if (introduction != null && introduction.AwaitingIntro)
         {
@@ -87,11 +95,18 @@ public sealed class DialoguePanel : MonoBehaviour
             SetCard(2, null);
             string text = training ? runner.Subtitle + "\n\n" + introduction.TrainingInstruction : runner.Subtitle;
             subtitle.text = TableText.Wrap(text, 41);
+            if (session.State == GameState.Ending && results != null)
+                results.AddSkipCard();
         }
         else if (runner.HasPendingNode)
         {
             ClearCards();
             subtitle.text = "Вопрос выбран.\nВерните ладонь, чтобы услышать ответ.";
+            if (session.State == GameState.Ending && results != null)
+            {
+                subtitle.text = "Верните ладонь для эпилога.";
+                results.AddSkipCard();
+            }
         }
         else if (runner.CurrentNode != null)
         {
@@ -113,6 +128,8 @@ public sealed class DialoguePanel : MonoBehaviour
             if (ritual != null && (session.State is GameState.Finale or GameState.Ending))
             {
                 ritual.Refresh();
+                if (session.State == GameState.Ending && results != null)
+                    results.AddSkipCard();
                 return;
             }
             ClearCards();

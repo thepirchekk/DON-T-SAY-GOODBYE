@@ -57,7 +57,8 @@ public sealed class InputRouter : MonoBehaviour
 
     public bool TryMenuAction()
     {
-        if (!session.CanUseJournal || session.IsPaused || commandFrame == Time.frameCount)
+        if ((!session.CanUseJournal && session.State is not (GameState.Menu or GameState.Results)) ||
+            session.IsPaused || commandFrame == Time.frameCount)
             return false;
 
         commandFrame = Time.frameCount;
