@@ -106,6 +106,15 @@ public sealed class SessionController : MonoBehaviour
         return true;
     }
 
+    public bool BeginEnding()
+    {
+        if (State != GameState.Finale || !CanSelectChoice || Data.ritualStep != RitualStep.AwaitingEpilogue)
+            return false;
+
+        SetPhase(GameState.Ending);
+        return true;
+    }
+
 #if UNITY_EDITOR
     public bool AdvanceDebugPhase()
     {

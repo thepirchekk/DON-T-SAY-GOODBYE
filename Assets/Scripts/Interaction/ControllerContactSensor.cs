@@ -8,10 +8,22 @@ public sealed class ControllerContactSensor : MonoBehaviour
 
     public static readonly Vector2 ContactSize = new(0.12f, 0.14f);
 
-    public bool HasContact(ContactConfig config)
+    public bool Sample(ContactConfig config, ref OVRInput.Controller owner, out bool inZone)
     {
-        return InContact(OVRInput.Controller.LTouch, rig.leftControllerAnchor, config) ||
-            InContact(OVRInput.Controller.RTouch, rig.rightControllerAnchor, config);
+        const OVRInput.Controller left = OVRInput.Controller.LTouch;
+        const OVRInput.Controller right = OVRInput.Controller.RTouch;
+        if (owner == OVRInput.Controller.None)
+        {
+            if (InContact(left, rig.leftControllerAnchor, config))
+                owner = left;
+            else if (InContact(right, rig.rightControllerAnchor, config))
+                owner = right;
+        }
+
+        bool valid = owner != OVRInput.Controller.None && OVRInput.GetControllerPositionTracked(owner);
+        var anchor = owner == left ? rig.leftControllerAnchor : rig.rightControllerAnchor;
+        inZone = valid && OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, owner) && InZone(anchor.position, config);
+        return valid;
     }
 
     public bool InZone(Vector3 worldPosition, ContactConfig config)

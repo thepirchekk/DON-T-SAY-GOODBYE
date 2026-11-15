@@ -46,6 +46,7 @@ public sealed class DialogueNode : ScriptableObject
     public string nextId;
     public string requiredFlag;
     public string setFlag;
+    public DialogueSegment alternatePrefix;
     public DialogueChoice[] choices = Array.Empty<DialogueChoice>();
     public DialogueSegment[] segments = Array.Empty<DialogueSegment>();
 }

@@ -19,6 +19,7 @@ public sealed class ContactInput : MonoBehaviour
     private ContactGate gate;
     private Source source;
     private PalmContactSensor contactHand;
+    private OVRInput.Controller contactController;
     private bool controllerReady;
     private bool leftReady;
     private bool rightReady;
@@ -28,6 +29,7 @@ public sealed class ContactInput : MonoBehaviour
 
     public ContactGate Gate => gate;
     public bool UsesHands => source == Source.Hands;
+    public event System.Action TrackedContactWithdrawn;
 
     public bool IsOverContactMark(Vector3 point) =>
         controllerContact.InZone(point + controllerContact.transform.up * 0.1f, config);
@@ -79,7 +81,7 @@ public sealed class ContactInput : MonoBehaviour
 
         editorContactArmed |= !held;
         bool contact = editorContactArmed && held && inZone;
-        gate.Update(valid, contact, contact, Application.isFocused && !router.IsPaused, Time.unscaledDeltaTime);
+        UpdateGate(valid, contact, contact, Application.isFocused);
         if (UsesHands && gate.PlaybackAllowed)
             router.SetContact(true);
     }
@@ -116,8 +118,11 @@ public sealed class ContactInput : MonoBehaviour
                 OVRInput.RawButton.LHandTrigger | OVRInput.RawButton.RHandTrigger);
             controllerInteractors.SetActive(controllerReady);
         }
-        bool contact = controllerReady && controllerContact.HasContact(config);
-        gate.Update(true, contact, contact, !router.IsPaused, Time.unscaledDeltaTime);
+        bool contact = false;
+        bool valid = controllerReady && controllerContact.Sample(config, ref contactController, out contact);
+        UpdateGate(valid, contact, contact, true);
+        if (gate.State is ContactGate.ContactState.NoContact or ContactGate.ContactState.ContactIdle)
+            contactController = OVRInput.Controller.None;
     }
 
     private void UpdateHands()
@@ -130,10 +135,10 @@ public sealed class ContactInput : MonoBehaviour
 
         bool leftOwns = contactHand == leftPalm;
         bool rightOwns = contactHand == rightPalm;
-        gate.Update(leftOwns ? leftValid : rightOwns && rightValid,
+        UpdateGate(leftOwns ? leftValid : rightOwns && rightValid,
             leftOwns ? leftEntry : rightOwns && rightEntry,
             leftOwns ? leftExit : rightOwns && rightExit,
-            !router.IsPaused, Time.unscaledDeltaTime);
+            true);
 
         if (gate.State == ContactGate.ContactState.NoContact ||
             gate.State == ContactGate.ContactState.ContactIdle)
@@ -164,11 +169,21 @@ public sealed class ContactInput : MonoBehaviour
         controllerReady = leftReady = rightReady = false;
         handContactArmed = false;
         contactHand = null;
+        contactController = OVRInput.Controller.None;
         gate.Reset();
         router.SetContact(false);
     }
 
     private void ResetContactCycle(bool _) => ChangeSource(Source.None);
+
+    private void UpdateGate(bool valid, bool insideEntry, bool insideExit, bool focused)
+    {
+        bool active = gate.State == ContactGate.ContactState.Active;
+        bool allowed = focused && !router.IsPaused;
+        gate.Update(valid, insideEntry, insideExit, allowed, Time.unscaledDeltaTime);
+        if (allowed && active && valid && !insideExit && gate.State == ContactGate.ContactState.ContactIdle)
+            TrackedContactWithdrawn?.Invoke();
+    }
 
     private void RouteContact(bool active)
     {

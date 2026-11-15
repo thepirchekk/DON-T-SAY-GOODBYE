@@ -11,6 +11,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private ContactInput contactInput;
     [SerializeField] private DialoguePanel dialoguePanel;
     [SerializeField] private JournalPanel journal;
+    [SerializeField] private RitualPanel ritual;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject choices;
@@ -65,6 +66,10 @@ public sealed class ChoicePanel : MonoBehaviour
             if (router.TryMenuAction())
                 journal.ToggleJournal();
         }
+        else if (index == -3 && ritual != null && router.TryMenuAction())
+            ritual.Explain();
+        else if (index == -4 && ritual != null && router.TryMenuAction())
+            ritual.Cancel();
         else if (index == -1)
             router.Pause();
         else if (choices.activeInHierarchy && index < choices.transform.childCount)

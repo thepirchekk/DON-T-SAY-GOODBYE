@@ -26,6 +26,9 @@ public sealed class DialogueRunner : MonoBehaviour
     private bool textComplete;
     private bool dialogueFinished;
     private bool evidenceDialogue;
+    private bool scriptedDialogue;
+    private DialogueSegment prefix;
+    private bool pendingReassurance;
     private OutputCommand pendingCommand;
     private int commandFrame = -1;
 
@@ -99,6 +102,14 @@ public sealed class DialogueRunner : MonoBehaviour
             Changed?.Invoke();
         }
 
+        if (pendingReassurance && activeNode != null)
+        {
+            pendingReassurance = false;
+            Subtitle += "\n\nАнна: Так можно. Убрать руку — не значит согласиться";
+            remainingSegment = Mathf.Max(remainingSegment, 1.3f);
+            Changed?.Invoke();
+        }
+
         if (pendingNode != null)
             StartReply(pendingNode);
         if (activeNode == null)
@@ -138,6 +149,16 @@ public sealed class DialogueRunner : MonoBehaviour
     public void Advance() => RequestCommand(OutputCommand.Advance);
     public void Repeat() => RequestCommand(OutputCommand.Repeat);
 
+    public void RecordTrackedWithdrawal()
+    {
+        if (activeNode == null || selectedChoice.kind != DialogueChoice.Kind.Dangerous ||
+            !session.CanSelectChoice || session.Data.withdrewOnce || session.Data.dangerAskedIds.Count != 0)
+            return;
+
+        session.Data.withdrewOnce = true;
+        pendingReassurance = true;
+    }
+
     public bool BeginEvidenceDialogue(string nodeId)
     {
         if (!CanBeginEvidenceDialogue || !byId.TryGetValue(nodeId, out DialogueNode node) || !CanEnter(node))
@@ -147,6 +168,40 @@ public sealed class DialogueRunner : MonoBehaviour
         SetCurrent(node);
         Changed?.Invoke();
         return true;
+    }
+
+    public bool QueueScripted(string nodeId, int choiceIndex = 0, bool includeAlternatePrefix = false)
+    {
+        if (session.State is not (GameState.Finale or GameState.Ending) || !session.CanSelectChoice ||
+            currentNode != null || !byId.TryGetValue(nodeId, out var node) || !CanEnter(node) ||
+            choiceIndex < 0 || choiceIndex >= node.choices.Length)
+            return false;
+
+        scriptedDialogue = true;
+        SetCurrent(node);
+        selectedChoice = node.choices[choiceIndex];
+        pendingNode = node;
+        prefix = includeAlternatePrefix ? node.alternatePrefix : null;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void StopScripted()
+    {
+        if (!scriptedDialogue)
+            return;
+
+        scriptedDialogue = false;
+        SetCurrent(null);
+        pendingNode = activeNode = null;
+        selectedChoice = null;
+        prefix = null;
+        pausedPlayback = textComplete = false;
+        pendingCommand = OutputCommand.None;
+        Subtitle = "";
+        voice.Stop();
+        planchette.ResetAnimation();
+        Changed?.Invoke();
     }
 
     public bool SkipOptional()
@@ -227,10 +282,11 @@ public sealed class DialogueRunner : MonoBehaviour
             DialogueNode nextNode = byId[next];
             SetCurrent(CanEnter(nextNode) ? nextNode : null);
         }
-        else if (evidenceDialogue)
+        else if (evidenceDialogue || scriptedDialogue)
         {
             SetCurrent(null);
-            evidenceDialogue = false;
+            evidenceDialogue = scriptedDialogue = false;
+            prefix = null;
         }
         else if (!optional)
         {
@@ -256,6 +312,13 @@ public sealed class DialogueRunner : MonoBehaviour
         pausedPlayback = false;
         segments = selectedChoice.replyOverride is { Length: > 0 } ? selectedChoice.replyOverride :
             node.segments.Length > 0 ? node.segments : new[] { new DialogueSegment { speaker = node.speaker, text = node.text } };
+        if (prefix != null && !string.IsNullOrWhiteSpace(prefix.text))
+        {
+            var prefixed = new DialogueSegment[segments.Length + 1];
+            prefixed[0] = prefix;
+            Array.Copy(segments, 0, prefixed, 1, segments.Length);
+            segments = prefixed;
+        }
         string word = string.IsNullOrEmpty(selectedChoice.boardText) ? node.boardText : selectedChoice.boardText;
         if (!string.IsNullOrEmpty(word))
             planchette.Play(word, selectedChoice.stopBeforeTarget);
@@ -317,6 +380,8 @@ public sealed class DialogueRunner : MonoBehaviour
 
         if (phase == GameState.Investigation && (IsOptional || evidenceDialogue))
             return;
+        if ((phase is GameState.Finale or GameState.Ending) && scriptedDialogue)
+            return;
 
         if (phase != GameState.Introduction)
         {
@@ -337,8 +402,10 @@ public sealed class DialogueRunner : MonoBehaviour
         SetCurrent(null);
         pendingNode = activeNode = null;
         selectedChoice = null;
+        prefix = null;
         pendingCommand = OutputCommand.None;
-        dialogueFinished = pausedPlayback = textComplete = evidenceDialogue = false;
+        dialogueFinished = pausedPlayback = textComplete = evidenceDialogue = scriptedDialogue = false;
+        pendingReassurance = false;
         Subtitle = "";
         voice.Stop();
         planchette.ResetAnimation();

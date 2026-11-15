@@ -6,6 +6,7 @@ public sealed class InvestigationFlow : MonoBehaviour
     [SerializeField] private DialogueRunner dialogue;
     [SerializeField] private SessionController session;
     [SerializeField] private PalmShadowCue shadow;
+    [SerializeField] private ContactInput contact;
 
     public bool CanPresent => evidence.OpenNote != null &&
         evidence.Status(evidence.OpenNote.id) == EvidenceController.EvidenceState.Read &&
@@ -17,6 +18,7 @@ public sealed class InvestigationFlow : MonoBehaviour
         dialogue.ChoiceCompleted += ResolveChoice;
         dialogue.NodeCompleted += OnNodeCompleted;
         dialogue.ReplyStarted += OnReplyStarted;
+        contact.TrackedContactWithdrawn += dialogue.RecordTrackedWithdrawal;
     }
 
     private void OnDisable()
@@ -24,6 +26,7 @@ public sealed class InvestigationFlow : MonoBehaviour
         dialogue.ChoiceCompleted -= ResolveChoice;
         dialogue.NodeCompleted -= OnNodeCompleted;
         dialogue.ReplyStarted -= OnReplyStarted;
+        contact.TrackedContactWithdrawn -= dialogue.RecordTrackedWithdrawal;
     }
 
     public bool Present()

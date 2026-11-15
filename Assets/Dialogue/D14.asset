@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4468134ce8baf124295652b5b59f6d7a, type: 3}
+  m_Name: D14
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueNode
+  id: D14
+  speaker: 
+  text: 
+  boardText: 
+  nextId: 
+  requiredFlag: RuleExposed
+  setFlag: 
+  alternatePrefix:
+    speaker: 
+    text: 
+    voice: {fileID: 0}
+  choices:
+  - id: "D14-\u0410"
+    text: "\u0410\u043D\u043D\u0430 \u041B\u0435\u0432\u0438\u043D\u0430, \u044F
+      \u043F\u043E\u043C\u043D\u044E \u0442\u0432\u043E\u0451 \u0438\u043C\u044F"
+    kind: 0
+    nextId: 
+    returnNodeId: 
+    oncePerSession: 0
+    boardText: 
+    stopBeforeTarget: 0
+    followUps: []
+    replyOverride:
+    - speaker: "\u0410\u043D\u043D\u0430"
+      text: "\u0410 \u0442\u0435\u043F\u0435\u0440\u044C \u0442\u043E, \u0447\u0442\u043E
+        \u043F\u043E\u043C\u043D\u0438\u043B \u0418\u043B\u044C\u044F"
+      voice: {fileID: 0}
+  - id: "D14-\u0411"
+    text: 
+    kind: 0
+    nextId: 
+    returnNodeId: 
+    oncePerSession: 0
+    boardText: 
+    stopBeforeTarget: 0
+    followUps: []
+    replyOverride:
+    - speaker: "\u0410\u043D\u043D\u0430"
+      text: "\u0414\u0430. \u042D\u0442\u043E \u043C\u043E\u044F \u0437\u0430\u043F\u0438\u0441\u043A\u0430.
+        \u041C\u043E\u0436\u043D\u043E \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0442\u044C"
+      voice: {fileID: 0}
+  segments: []

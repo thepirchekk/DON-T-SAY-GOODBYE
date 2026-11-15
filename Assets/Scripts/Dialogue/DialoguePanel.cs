@@ -9,12 +9,15 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private TextMesh subtitle;
     [SerializeField] private IntroductionFlow introduction;
     [SerializeField] private JournalPanel journal;
+    [SerializeField] private RitualPanel ritual;
 
     private void OnEnable()
     {
         runner.Changed += Refresh;
         if (introduction != null)
             introduction.Changed += Refresh;
+        if (ritual != null)
+            ritual.Changed += Refresh;
     }
 
     private void OnDisable()
@@ -22,6 +25,8 @@ public sealed class DialoguePanel : MonoBehaviour
         runner.Changed -= Refresh;
         if (introduction != null)
             introduction.Changed -= Refresh;
+        if (ritual != null)
+            ritual.Changed -= Refresh;
     }
 
     public void Submit(int index)
@@ -45,6 +50,10 @@ public sealed class DialoguePanel : MonoBehaviour
         else if (runner.CurrentNode == null && session.State == GameState.Investigation && journal != null)
         {
             journal.OpenSlot(index);
+        }
+        else if (runner.CurrentNode == null && session.State == GameState.Finale && ritual != null)
+        {
+            ritual.Submit(index);
         }
         else if (runner.IsFinished && introduction != null)
         {
@@ -99,6 +108,11 @@ public sealed class DialoguePanel : MonoBehaviour
             if (session.State == GameState.Investigation && journal != null)
             {
                 journal.ShowAvailableNotes();
+                return;
+            }
+            if (ritual != null && (session.State is GameState.Finale or GameState.Ending))
+            {
+                ritual.Refresh();
                 return;
             }
             ClearCards();

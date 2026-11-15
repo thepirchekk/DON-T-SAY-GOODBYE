@@ -10,8 +10,8 @@ public sealed class SessionData
     public bool nicknameExposed;
     public bool ruleExposed;
     public List<string> readNoteIds = new();
-    public string finalChoice;
-    public int ritualStep;
+    public FinalChoice finalChoice;
+    public RitualStep ritualStep;
     public string endingId;
     public List<string> dangerAskedIds = new();
     public List<JournalClaim> disputedClaims = new();
