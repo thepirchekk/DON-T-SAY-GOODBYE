@@ -1,0 +1,166 @@
+using UnityEngine;
+
+[DefaultExecutionOrder(-50)]
+public sealed class ContactInput : MonoBehaviour
+{
+    private enum Source { None, Controllers, Hands }
+
+    [SerializeField] private ContactConfig config = new();
+    [SerializeField] private InputRouter router;
+    [SerializeField] private ControllerContactSensor controllerContact;
+    [SerializeField] private GameObject controllerInteractors;
+    [SerializeField] private GameObject handData;
+    [SerializeField] private PalmContactSensor leftPalm;
+    [SerializeField] private PalmContactSensor rightPalm;
+    [SerializeField] private GameObject leftInteractors;
+    [SerializeField] private GameObject rightInteractors;
+
+    private ContactGate gate;
+    private Source source;
+    private PalmContactSensor contactHand;
+    private bool controllerReady;
+    private bool leftReady;
+    private bool rightReady;
+    private bool shown;
+    private bool editorContactArmed;
+
+    public ContactGate Gate => gate;
+    public bool UsesHands => source == Source.Hands;
+
+    public bool IsOverContactMark(Vector3 point) =>
+        controllerContact.InZone(point + controllerContact.transform.up * 0.1f, config);
+
+    private void Awake() => gate = new ContactGate(config);
+
+    private void OnEnable()
+    {
+        gate.ContactChanged += RouteContact;
+    }
+
+    private void OnDisable()
+    {
+        gate.ContactChanged -= RouteContact;
+        StopInput();
+    }
+
+    public void BeginInput()
+    {
+        shown = true;
+        if (!Application.isEditor)
+            handData.SetActive(true);
+    }
+
+    public void StopInput()
+    {
+        shown = false;
+        if (gate == null)
+            return;
+
+        ChangeSource(Source.None);
+        handData.SetActive(false);
+    }
+
+    public void UpdateEditorSample(bool palmMode, bool valid, bool held, bool inZone)
+    {
+        if (!shown)
+            return;
+
+        Source mode = palmMode ? Source.Hands : Source.Controllers;
+        if (source != mode)
+        {
+            gate.Reset();
+            source = mode;
+            editorContactArmed = false;
+        }
+
+        editorContactArmed |= !held;
+        bool contact = editorContactArmed && held && inZone;
+        gate.Update(valid, contact, contact, Application.isFocused && !router.IsPaused, Time.unscaledDeltaTime);
+        if (UsesHands && gate.PlaybackAllowed)
+            router.SetContact(true);
+    }
+
+    private void Update()
+    {
+        if (Application.isEditor || !shown)
+            return;
+
+        if (!Application.isFocused)
+        {
+            if (source != Source.None)
+                ChangeSource(Source.None);
+            return;
+        }
+
+        var active = OVRInput.GetActiveController();
+        bool handMode = (active & (OVRInput.Controller.LHand | OVRInput.Controller.RHand)) != 0;
+        Source nextSource = handMode ? Source.Hands : Source.Controllers;
+        if (source != nextSource)
+            ChangeSource(nextSource);
+
+        if (source == Source.Hands)
+            UpdateHands();
+        else
+            UpdateControllers();
+    }
+
+    private void UpdateControllers()
+    {
+        if (!controllerReady)
+        {
+            controllerReady = !OVRInput.Get(OVRInput.RawButton.LIndexTrigger | OVRInput.RawButton.RIndexTrigger |
+                OVRInput.RawButton.LHandTrigger | OVRInput.RawButton.RHandTrigger);
+            controllerInteractors.SetActive(controllerReady);
+        }
+        bool contact = controllerReady && controllerContact.HasContact(config);
+        gate.Update(true, contact, contact, !router.IsPaused, Time.unscaledDeltaTime);
+    }
+
+    private void UpdateHands()
+    {
+        bool leftValid = leftPalm.TrySample(config, out bool leftEntry, out bool leftExit);
+        bool rightValid = rightPalm.TrySample(config, out bool rightEntry, out bool rightExit);
+        if (contactHand == null)
+            contactHand = leftEntry ? leftPalm : rightEntry ? rightPalm : null;
+
+        bool leftOwns = contactHand == leftPalm;
+        bool rightOwns = contactHand == rightPalm;
+        gate.Update(leftOwns ? leftValid : rightOwns && rightValid,
+            leftOwns ? leftEntry : rightOwns && rightEntry,
+            leftOwns ? leftExit : rightOwns && rightExit,
+            !router.IsPaused, Time.unscaledDeltaTime);
+
+        if (gate.State == ContactGate.ContactState.NoContact ||
+            gate.State == ContactGate.ContactState.ContactIdle)
+            contactHand = null;
+
+        leftReady = UpdateHandInteractor(leftInteractors, leftReady, leftValid, leftPalm.PinchHeld,
+            leftEntry || contactHand == leftPalm);
+        rightReady = UpdateHandInteractor(rightInteractors, rightReady, rightValid, rightPalm.PinchHeld,
+            rightEntry || contactHand == rightPalm);
+        if (gate.PlaybackAllowed)
+            router.SetContact(true);
+    }
+
+    private static bool UpdateHandInteractor(GameObject interactors, bool wasEnabled,
+        bool validPose, bool pinchHeld, bool contactHand)
+    {
+        bool enabled = validPose && !contactHand && (wasEnabled || !pinchHeld);
+        interactors.SetActive(enabled);
+        return enabled;
+    }
+
+    private void ChangeSource(Source next)
+    {
+        controllerInteractors.SetActive(false);
+        leftInteractors.SetActive(false);
+        rightInteractors.SetActive(false);
+        source = next;
+        controllerReady = leftReady = rightReady = false;
+        contactHand = null;
+        gate.Reset();
+        router.SetContact(false);
+    }
+
+    private void RouteContact(bool active) => router.SetContact(active);
+}

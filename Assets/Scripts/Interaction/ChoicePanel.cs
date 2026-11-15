@@ -7,15 +7,15 @@ public sealed class ChoicePanel : MonoBehaviour
 {
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private InputRouter router;
-    [SerializeField] private ControllerContactSensor sensor;
+    [SerializeField] private ContactInput contactInput;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject choices;
-    [SerializeField] private GameObject controllerInteractors;
     [SerializeField] private TextMesh status;
     [SerializeField] private TextMesh pauseLabel;
 #if UNITY_EDITOR
     [SerializeField] private Camera editorCamera;
+    private bool editorUseHands;
 #endif
 
     private bool ready;
@@ -40,20 +40,13 @@ public sealed class ChoicePanel : MonoBehaviour
         router.PauseChanged -= OnPauseChanged;
     }
 
+#if UNITY_EDITOR
     private void Update()
     {
-        if (!ready)
-            return;
-
-#if UNITY_EDITOR
-        if (editorCamera != null && Keyboard.current != null && Mouse.current != null)
-        {
+        if (ready && editorCamera != null && Keyboard.current != null && Mouse.current != null)
             ReadEditorInput();
-            return;
-        }
-#endif
-        router.SetContact(sensor.HasContact());
     }
+#endif
 
     public void SubmitCard(int index)
     {
@@ -63,7 +56,7 @@ public sealed class ChoicePanel : MonoBehaviour
         if (index < 0)
             router.Pause();
         else if (choices.activeInHierarchy && index < choices.transform.childCount)
-            router.SelectChoice(index);
+            router.SelectChoice(index, contactInput.UsesHands);
     }
 
     private void Show(TablePlacement result)
@@ -74,9 +67,7 @@ public sealed class ChoicePanel : MonoBehaviour
         questionPending = false;
         choices.SetActive(true);
         panel.SetActive(true);
-#if !UNITY_EDITOR
-        controllerInteractors.SetActive(true);
-#endif
+        contactInput.BeginInput();
         pauseLabel.text = "Пауза";
         SetDefaultStatus();
     }
@@ -84,7 +75,7 @@ public sealed class ChoicePanel : MonoBehaviour
     private void Hide()
     {
         ready = false;
-        controllerInteractors.SetActive(false);
+        contactInput.StopInput();
         panel.SetActive(false);
         router.ResetInput();
     }
@@ -122,7 +113,7 @@ public sealed class ChoicePanel : MonoBehaviour
 #if UNITY_EDITOR
         if (editorCamera != null)
         {
-            status.text = "Выберите карточку ЛКМ. Для Grip удерживайте G,\nнаведя указатель на отметку. Esc — пауза.";
+            status.text = "ЛКМ — выбор · Tab — сменить способ ввода\nG — Grip · H — ладонь · I — потеря tracking · Esc — пауза";
             return;
         }
 #endif
@@ -137,8 +128,11 @@ public sealed class ChoicePanel : MonoBehaviour
         Ray ray = editorCamera.ScreenPointToRay(mouse.position.ReadValue());
         var plane = new Plane(Vector3.up, boardRoot.position);
         bool overContactMark = plane.Raycast(ray, out float distance) &&
-            sensor.InZone(ray.GetPoint(distance) + Vector3.up * 0.1f);
-        router.SetContact(keyboard.gKey.isPressed && overContactMark);
+            contactInput.IsOverContactMark(ray.GetPoint(distance));
+        if (keyboard.tabKey.wasPressedThisFrame)
+            editorUseHands = !editorUseHands;
+        bool held = editorUseHands ? keyboard.hKey.isPressed : keyboard.gKey.isPressed;
+        contactInput.UpdateEditorSample(editorUseHands, !keyboard.iKey.isPressed, held, overContactMark);
 
         if (keyboard.escapeKey.wasPressedThisFrame)
             SubmitCard(-1);
