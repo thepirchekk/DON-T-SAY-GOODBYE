@@ -14,6 +14,7 @@ public sealed class DialogueRunner : MonoBehaviour
     [SerializeField] private string optionalNodeId = "D05";
 
     private readonly Dictionary<string, DialogueNode> byId = new(StringComparer.Ordinal);
+    private readonly List<DialogueChoice> options = new();
     private DialogueNode currentNode;
     private DialogueNode pendingNode;
     private DialogueNode activeNode;
@@ -24,20 +25,25 @@ public sealed class DialogueRunner : MonoBehaviour
     private bool pausedPlayback;
     private bool textComplete;
     private bool dialogueFinished;
+    private bool evidenceDialogue;
     private OutputCommand pendingCommand;
     private int commandFrame = -1;
 
     public event Action Changed;
     public event Action<string> NodeCompleted;
+    public event Action<string, DialogueChoice> ChoiceCompleted;
     public event Action IntroductionCompleted;
 
     public DialogueNode CurrentNode => currentNode;
     public bool HasPendingNode => pendingNode != null;
     public bool IsPlaying => activeNode != null;
-    public bool IsFinished => dialogueFinished;
+    public bool IsFinished => dialogueFinished && currentNode == null;
     public bool IsOptional => currentNode != null && currentNode.id == optionalNodeId;
     public string Subtitle { get; private set; } = "";
     public bool OutputComplete => activeNode != null && textComplete && !planchette.IsPlaying;
+    public IReadOnlyList<DialogueChoice> Options => options;
+    public bool CanBeginEvidenceDialogue => session.State == GameState.Investigation &&
+        !session.IsPaused && currentNode == null;
 
     private void Awake()
     {
@@ -112,10 +118,17 @@ public sealed class DialogueRunner : MonoBehaviour
     public bool SelectChoice(int index)
     {
         if (!session.CanSelectChoice || currentNode == null || pendingNode != null || activeNode != null ||
-            index < 0 || index >= currentNode.choices.Length || !ReserveInput())
+            index < 0 || index >= options.Count || !ReserveInput())
             return false;
 
-        selectedChoice = currentNode.choices[index];
+        selectedChoice = options[index];
+        if (selectedChoice.returnImmediately)
+        {
+            SetCurrent(byId[selectedChoice.returnNodeId]);
+            selectedChoice = null;
+            Changed?.Invoke();
+            return true;
+        }
         pendingNode = currentNode;
         Changed?.Invoke();
         return true;
@@ -123,6 +136,17 @@ public sealed class DialogueRunner : MonoBehaviour
 
     public void Advance() => RequestCommand(OutputCommand.Advance);
     public void Repeat() => RequestCommand(OutputCommand.Repeat);
+
+    public bool BeginEvidenceDialogue(string nodeId)
+    {
+        if (!CanBeginEvidenceDialogue || !byId.TryGetValue(nodeId, out DialogueNode node) || !CanEnter(node))
+            return false;
+
+        evidenceDialogue = true;
+        SetCurrent(node);
+        Changed?.Invoke();
+        return true;
+    }
 
     public bool SkipOptional()
     {
@@ -178,15 +202,40 @@ public sealed class DialogueRunner : MonoBehaviour
         }
 
         DialogueNode completed = activeNode;
+        DialogueChoice choice = selectedChoice;
         bool optional = IsOptional;
-        string next = string.IsNullOrEmpty(selectedChoice.nextId) ? completed.nextId : selectedChoice.nextId;
+        string next = !string.IsNullOrEmpty(choice.returnNodeId) ? choice.returnNodeId :
+            string.IsNullOrEmpty(choice.nextId) ? completed.nextId : choice.nextId;
         activeNode = null;
         selectedChoice = null;
         Subtitle = "";
-        if (!string.IsNullOrEmpty(next))
-            currentNode = byId[next];
+        if (choice.kind == DialogueChoice.Kind.Dangerous && choice.oncePerSession &&
+            !session.Data.dangerAskedIds.Contains(choice.id))
+        {
+            session.Data.dangerAskedIds.Add(choice.id);
+            session.Data.invitationHeard = true;
+        }
+        ChoiceCompleted?.Invoke(completed.id, choice);
+
+        if (choice.followUps is { Length: > 0 })
+        {
+            ShowFollowUps(choice.followUps);
+        }
+        else if (!string.IsNullOrEmpty(next))
+        {
+            DialogueNode nextNode = byId[next];
+            SetCurrent(CanEnter(nextNode) ? nextNode : null);
+        }
+        else if (evidenceDialogue)
+        {
+            SetCurrent(null);
+            evidenceDialogue = false;
+        }
         else if (!optional)
-            currentNode = byId[optionalNodeId];
+        {
+            SetCurrent(byId[optionalNodeId]);
+        }
+
         NodeCompleted?.Invoke(completed.id);
         if (optional)
         {
@@ -204,10 +253,11 @@ public sealed class DialogueRunner : MonoBehaviour
         Subtitle = "";
         textComplete = false;
         pausedPlayback = false;
-        segments = selectedChoice.replyOverride.Length > 0 ? selectedChoice.replyOverride :
+        segments = selectedChoice.replyOverride is { Length: > 0 } ? selectedChoice.replyOverride :
             node.segments.Length > 0 ? node.segments : new[] { new DialogueSegment { speaker = node.speaker, text = node.text } };
-        if (!string.IsNullOrEmpty(node.boardText))
-            planchette.Play(node.boardText);
+        string word = string.IsNullOrEmpty(selectedChoice.boardText) ? node.boardText : selectedChoice.boardText;
+        if (!string.IsNullOrEmpty(word))
+            planchette.Play(word, selectedChoice.stopBeforeTarget);
         BeginSegment();
     }
 
@@ -263,7 +313,7 @@ public sealed class DialogueRunner : MonoBehaviour
             return;
         }
 
-        if (phase == GameState.Investigation && IsOptional)
+        if (phase == GameState.Investigation && (IsOptional || evidenceDialogue))
             return;
 
         if (phase != GameState.Introduction)
@@ -275,17 +325,18 @@ public sealed class DialogueRunner : MonoBehaviour
 
         if (currentNode == null && !dialogueFinished)
         {
-            currentNode = byId[entryNodeId];
+            SetCurrent(byId[entryNodeId]);
             Changed?.Invoke();
         }
     }
 
     private void ClearDialogue()
     {
-        currentNode = pendingNode = activeNode = null;
+        SetCurrent(null);
+        pendingNode = activeNode = null;
         selectedChoice = null;
         pendingCommand = OutputCommand.None;
-        dialogueFinished = pausedPlayback = textComplete = false;
+        dialogueFinished = pausedPlayback = textComplete = evidenceDialogue = false;
         Subtitle = "";
         voice.Stop();
         planchette.ResetAnimation();
@@ -294,9 +345,49 @@ public sealed class DialogueRunner : MonoBehaviour
 
     private void FinishIntroduction()
     {
-        currentNode = null;
+        SetCurrent(null);
         dialogueFinished = true;
         IntroductionCompleted?.Invoke();
         Changed?.Invoke();
     }
+
+    private void SetCurrent(DialogueNode node)
+    {
+        currentNode = node;
+        options.Clear();
+        if (node == null)
+            return;
+
+        foreach (var choice in node.choices)
+        {
+            if (!choice.oncePerSession || !session.Data.dangerAskedIds.Contains(choice.id))
+                options.Add(choice);
+        }
+    }
+
+    private void ShowFollowUps(DialogueFollowUp[] followUps)
+    {
+        options.Clear();
+        foreach (var choice in followUps)
+        {
+            options.Add(new DialogueChoice
+            {
+                id = choice.id,
+                text = choice.text,
+                returnNodeId = choice.returnNodeId,
+                kind = DialogueChoice.Kind.Clarify,
+                replyOverride = choice.reply,
+                returnImmediately = choice.reply.Length == 0
+            });
+        }
+    }
+
+    private bool CanEnter(DialogueNode node) => node.requiredFlag switch
+    {
+        "DateExposed" => session.Data.dateExposed,
+        "NicknameExposed" => session.Data.nicknameExposed,
+        "RuleExposed" => session.Data.ruleExposed,
+        null or "" => true,
+        _ => false
+    };
 }

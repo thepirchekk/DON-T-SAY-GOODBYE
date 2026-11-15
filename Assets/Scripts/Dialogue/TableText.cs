@@ -1,8 +1,21 @@
 using System;
 using System.Text;
+using UnityEngine;
 
 public static class TableText
 {
+    public static void SetCardLabel(TextMesh label, string text)
+    {
+        string wrapped = Wrap(text, text.Length > 32 ? 21 : 14);
+        string[] lines = wrapped.Split('\n');
+        int longest = 1;
+        foreach (string line in lines)
+            longest = Mathf.Max(longest, line.Length);
+
+        label.characterSize = Mathf.Min(0.022f, Mathf.Min(0.052f / lines.Length, 0.132f / (longest * 0.62f)));
+        label.text = wrapped;
+    }
+
     public static string Wrap(string prose, int width)
     {
         var result = new StringBuilder();

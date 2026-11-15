@@ -48,7 +48,7 @@ public sealed class PlanchetteAnimator : MonoBehaviour
 
     private void Update() => Step(Time.unscaledDeltaTime, session.CanAdvanceStory, session.IsPaused);
 
-    public bool Play(string boardText)
+    public bool Play(string boardText, bool stopBeforeTarget = false)
     {
         if (IsPlaying || string.IsNullOrWhiteSpace(boardText))
             return false;
@@ -57,7 +57,8 @@ public sealed class PlanchetteAnimator : MonoBehaviour
         string text = boardText.Trim().ToUpperInvariant();
         if (board.TryGetSymbol(text, out Vector3 exactPoint))
         {
-            targets.Add(new Waypoint(exactPoint, letterPause));
+            Vector3 target = stopBeforeTarget ? Vector3.MoveTowards(exactPoint, pivot.localPosition, 0.018f) : exactPoint;
+            targets.Add(new Waypoint(target, letterPause));
         }
         else
         {

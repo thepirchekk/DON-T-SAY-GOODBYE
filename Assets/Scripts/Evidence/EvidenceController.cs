@@ -22,6 +22,7 @@ public sealed class EvidenceController : MonoBehaviour
     public EvidenceDefinition OpenNote { get; private set; }
     public bool ShowsBack { get; private set; }
     public event Action Changed;
+    public event Action<string> ContradictionResolved;
 
     private void OnEnable()
     {
@@ -83,6 +84,34 @@ public sealed class EvidenceController : MonoBehaviour
             session.Data.readNoteIds.Add(OpenNote.id);
 
         Changed?.Invoke();
+        return true;
+    }
+
+    public bool ResolveContradiction(string id, string choiceId)
+    {
+        EvidenceDefinition note = Find(id);
+        if (session.State != GameState.Investigation || note == null || Status(id) != EvidenceState.Read ||
+            !string.Equals(note.correctChoiceId, choiceId, StringComparison.Ordinal))
+            return false;
+
+        if (id != "N1")
+            return false;
+
+        session.Data.dateExposed = true;
+        states[id] = EvidenceState.ContradictionResolved;
+        ContradictionResolved?.Invoke(id);
+        Changed?.Invoke();
+        return true;
+    }
+
+    public bool RevealNext(string id)
+    {
+        if (session.State != GameState.Investigation || id != "N2" || !session.Data.dateExposed ||
+            Status(id) != EvidenceState.Hidden)
+            return false;
+
+        Reveal(id);
+        Refresh();
         return true;
     }
 

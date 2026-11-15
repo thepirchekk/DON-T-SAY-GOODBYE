@@ -3117,6 +3117,7 @@ GameObject:
   - component: {fileID: 598719013}
   - component: {fileID: 598719017}
   - component: {fileID: 598719016}
+  - component: {fileID: 598719018}
   m_Layer: 0
   m_Name: Controller Interaction
   m_TagString: Untagged
@@ -3299,6 +3300,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 314d7bf35b21b4f4aa6ba6b7b6561198, type: 2}
   - {fileID: 11400000, guid: e765a27ac399adf44a5b175a6884faa2, type: 2}
   - {fileID: 11400000, guid: 668985d7c3d6b1a4a87395ef3c6910ad, type: 2}
+  - {fileID: 11400000, guid: 5930c1527289276408d39e750e803ae7, type: 2}
+  - {fileID: 11400000, guid: 430b0fc271a016b43917bff8c86d4fa0, type: 2}
   entryNodeId: D01
   optionalNodeId: D05
 --- !u!114 &598719016
@@ -3315,6 +3318,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JournalPanel
   session: {fileID: 598719012}
   evidence: {fileID: 598719017}
+  investigation: {fileID: 598719018}
   cards:
   - {fileID: 1946118213}
   - {fileID: 1056991950}
@@ -3345,6 +3349,20 @@ MonoBehaviour:
     view: {fileID: 1500090406}
   - definition: {fileID: 11400000, guid: cad591def51234943ae74d95af3df93b, type: 2}
     view: {fileID: 1311117436}
+--- !u!114 &598719018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 598719006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0a7737b5d113604bb6743db39203656, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InvestigationFlow
+  evidence: {fileID: 598719017}
+  dialogue: {fileID: 598719015}
 --- !u!1 &620974512
 GameObject:
   m_ObjectHideFlags: 0

@@ -10,6 +10,15 @@ public sealed class DialogueSegment
 }
 
 [Serializable]
+public sealed class DialogueFollowUp
+{
+    public string id;
+    public string text;
+    public string returnNodeId;
+    public DialogueSegment[] reply = Array.Empty<DialogueSegment>();
+}
+
+[Serializable]
 public sealed class DialogueChoice
 {
     public enum Kind { Progress, Clarify, Dangerous }
@@ -20,7 +29,11 @@ public sealed class DialogueChoice
     public string nextId;
     public string returnNodeId;
     public bool oncePerSession;
+    public string boardText;
+    public bool stopBeforeTarget;
+    public DialogueFollowUp[] followUps = Array.Empty<DialogueFollowUp>();
     public DialogueSegment[] replyOverride = Array.Empty<DialogueSegment>();
+    [NonSerialized] public bool returnImmediately;
 }
 
 [CreateAssetMenu(menuName = "Don't Say Goodbye/Dialogue Node")]

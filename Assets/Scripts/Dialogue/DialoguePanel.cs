@@ -35,12 +35,16 @@ public sealed class DialoguePanel : MonoBehaviour
             else if (index == 1)
                 runner.Repeat();
         }
-        else if (runner.IsOptional && index == runner.CurrentNode.choices.Length)
+        else if (runner.IsOptional && index == runner.Options.Count)
         {
             if (introduction != null)
                 introduction.OpenN1();
             else
                 runner.SkipOptional();
+        }
+        else if (runner.CurrentNode == null && session.State == GameState.Investigation && journal != null)
+        {
+            journal.OpenSlot(index);
         }
         else if (runner.IsFinished && introduction != null)
         {
@@ -82,16 +86,21 @@ public sealed class DialoguePanel : MonoBehaviour
         }
         else if (runner.CurrentNode != null)
         {
-            var choices = runner.CurrentNode.choices;
+            var choices = runner.Options;
             for (int i = 0; i < cards.Length; i++)
-                SetCard(i, i < choices.Length ? choices[i].text :
-                    runner.IsOptional && i == choices.Length ? introduction == null ? "Пропустить" : "Открыть N1" : null);
+                SetCard(i, i < choices.Count ? choices[i].text :
+                    runner.IsOptional && i == choices.Count ? introduction == null ? "Пропустить" : "Открыть N1" : null);
             subtitle.text = runner.IsOptional ? "Дополнительный вопрос" :
                 introduction != null && runner.CurrentNode.id == "D01"
                     ? "Выберите вопрос, затем положите ладонь на отметку." : "";
         }
         else
         {
+            if (session.State == GameState.Investigation && journal != null)
+            {
+                journal.ShowAvailableNotes();
+                return;
+            }
             ClearCards();
             if (runner.IsFinished && introduction != null && introduction.HasUnlockedN1)
             {
@@ -117,8 +126,7 @@ public sealed class DialoguePanel : MonoBehaviour
         if (text == null)
             return;
 
-        labels[index].characterSize = 0.022f;
-        labels[index].text = TableText.Wrap(text, 14);
+        TableText.SetCardLabel(labels[index], text);
     }
 
 }

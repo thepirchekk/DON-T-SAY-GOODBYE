@@ -6,12 +6,14 @@ public sealed class JournalPanel : MonoBehaviour
 {
     [SerializeField] private SessionController session;
     [SerializeField] private EvidenceController evidence;
+    [SerializeField] private InvestigationFlow investigation;
     [SerializeField] private GameObject[] cards;
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh readingText;
 
     private bool journalOpen;
     private int page;
+    private static readonly string[] NoteIds = { "N1", "N2", "N3" };
 
     public bool IsShowing => journalOpen || evidence.OpenNote != null;
     public event Action Changed;
@@ -55,7 +57,12 @@ public sealed class JournalPanel : MonoBehaviour
         }
 
         if (index == 0)
-            evidence.MarkRead();
+        {
+            if (investigation != null && investigation.CanPresent && !evidence.ShowsBack)
+                investigation.Present();
+            else
+                evidence.MarkRead();
+        }
         else if (index == 1)
             evidence.ToggleSide();
         else if (index == 2)
@@ -80,10 +87,28 @@ public sealed class JournalPanel : MonoBehaviour
         else if (evidence.OpenNote is EvidenceDefinition note)
         {
             ShowText(evidence.ShowsBack ? note.title + "\n" + note.id : note.title + "\n\n" + note.text);
-            SetCard(0, evidence.Status(note.id) == EvidenceController.EvidenceState.Available && !evidence.ShowsBack
-                ? "Я прочитал" : null);
+            string action = evidence.Status(note.id) == EvidenceController.EvidenceState.Available
+                ? "Я прочитал"
+                : investigation != null && investigation.CanPresent ? "Предъявить" : null;
+            SetCard(0, evidence.ShowsBack ? null : action);
             SetCard(1, "Перевернуть");
             SetCard(2, "Закрыть");
+        }
+    }
+
+    public bool OpenSlot(int index)
+    {
+        return index >= 0 && index < NoteIds.Length && evidence.Open(NoteIds[index]);
+    }
+
+    public void ShowAvailableNotes()
+    {
+        readingText.characterSize = 0.023f;
+        readingText.text = "Выберите записку.";
+        for (int i = 0; i < NoteIds.Length; i++)
+        {
+            string id = NoteIds[i];
+            SetCard(i, evidence.Status(id) == EvidenceController.EvidenceState.Hidden ? null : $"Открыть {id}");
         }
     }
 
@@ -121,8 +146,7 @@ public sealed class JournalPanel : MonoBehaviour
         cards[index].SetActive(text != null);
         if (text == null)
             return;
-        labels[index].characterSize = 0.022f;
-        labels[index].text = TableText.Wrap(text, 14);
+        TableText.SetCardLabel(labels[index], text);
     }
 
     private void OnEvidenceChanged() => Changed?.Invoke();

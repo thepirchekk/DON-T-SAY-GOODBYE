@@ -25,6 +25,12 @@ public static class DialogueGraph
                     throw new InvalidOperationException($"Node {node.id} has a missing or duplicate choice ID.");
                 CheckLink(choice.id, choice.nextId);
                 CheckLink(choice.id, choice.returnNodeId);
+                foreach (var followUp in choice.followUps ?? Array.Empty<DialogueFollowUp>())
+                {
+                    if (string.IsNullOrWhiteSpace(followUp.id) || !choices.Add(followUp.id))
+                        throw new InvalidOperationException($"Choice {choice.id} has a missing or duplicate follow-up ID.");
+                    CheckLink(followUp.id, followUp.returnNodeId);
+                }
             }
         }
 
