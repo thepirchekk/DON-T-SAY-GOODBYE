@@ -14,15 +14,18 @@ public sealed class InputRouter : MonoBehaviour
     public event Action<int> ChoiceSelected;
     public event Action<int> ResponseStarted;
 
-    public bool SelectChoice(int choice, bool allowWithContact = false)
+    public bool SelectChoice(int choice, bool allowWithContact = false, bool respondsToContact = true)
     {
         if (choice < 0 || !session.CanSelectChoice || (contact && !allowWithContact) ||
             pendingChoice >= 0 || commandFrame == Time.frameCount)
             return false;
 
         commandFrame = Time.frameCount;
-        pendingChoice = choice;
-        pendingFromHands = allowWithContact;
+        if (respondsToContact)
+        {
+            pendingChoice = choice;
+            pendingFromHands = allowWithContact;
+        }
         ChoiceSelected?.Invoke(choice);
         return true;
     }

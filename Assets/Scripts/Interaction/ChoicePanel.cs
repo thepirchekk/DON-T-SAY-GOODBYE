@@ -9,6 +9,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private InputRouter router;
     [SerializeField] private SessionController session;
     [SerializeField] private ContactInput contactInput;
+    [SerializeField] private DialoguePanel dialoguePanel;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject choices;
@@ -57,7 +58,7 @@ public sealed class ChoicePanel : MonoBehaviour
         if (index < 0)
             router.Pause();
         else if (choices.activeInHierarchy && index < choices.transform.childCount)
-            router.SelectChoice(index, contactInput.UsesHands);
+            router.SelectChoice(index, dialoguePanel != null || contactInput.UsesHands, dialoguePanel == null);
     }
 
     private void Show(TablePlacement result)
@@ -70,7 +71,10 @@ public sealed class ChoicePanel : MonoBehaviour
         panel.SetActive(true);
         contactInput.BeginInput();
         pauseLabel.text = "Пауза";
-        SetDefaultStatus();
+        if (dialoguePanel != null)
+            dialoguePanel.Refresh();
+        else
+            SetDefaultStatus();
     }
 
     private void Hide()
@@ -83,6 +87,12 @@ public sealed class ChoicePanel : MonoBehaviour
 
     private void OnChoiceSelected(int index)
     {
+        if (dialoguePanel != null)
+        {
+            dialoguePanel.Submit(index);
+            return;
+        }
+
         questionPending = true;
         responseStarted = false;
         status.text = $"Вопрос {index + 1} выбран.\nВернитесь к отметке и удерживайте Grip.";
@@ -107,6 +117,8 @@ public sealed class ChoicePanel : MonoBehaviour
             status.text = "Проверьте положение доски.\nЗатем выберите «Продолжить».";
         else if (paused)
             status.text = "Пауза";
+        else if (dialoguePanel != null)
+            dialoguePanel.Refresh();
         else if (questionPending)
             status.text = session.ContactIdle ? "Вопрос выбран. Вернитесь к отметке." : "Вопрос выбран.";
         else if (responseStarted)
