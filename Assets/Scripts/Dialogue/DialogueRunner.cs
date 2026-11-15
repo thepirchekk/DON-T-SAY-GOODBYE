@@ -32,6 +32,7 @@ public sealed class DialogueRunner : MonoBehaviour
     public event Action Changed;
     public event Action<string> NodeCompleted;
     public event Action<string, DialogueChoice> ChoiceCompleted;
+    public event Action<string> ReplyStarted;
     public event Action IntroductionCompleted;
 
     public DialogueNode CurrentNode => currentNode;
@@ -259,6 +260,7 @@ public sealed class DialogueRunner : MonoBehaviour
         if (!string.IsNullOrEmpty(word))
             planchette.Play(word, selectedChoice.stopBeforeTarget);
         BeginSegment();
+        ReplyStarted?.Invoke(selectedChoice.id);
     }
 
     private void UpdateSubtitle(float deltaTime)

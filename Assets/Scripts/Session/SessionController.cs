@@ -96,6 +96,16 @@ public sealed class SessionController : MonoBehaviour
         return true;
     }
 
+    public bool BeginFinale()
+    {
+        if (State != GameState.Investigation || IsPaused ||
+            !Data.dateExposed || !Data.nicknameExposed || !Data.ruleExposed)
+            return false;
+
+        SetPhase(GameState.Finale);
+        return true;
+    }
+
 #if UNITY_EDITOR
     public bool AdvanceDebugPhase()
     {

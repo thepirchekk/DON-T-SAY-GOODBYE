@@ -4,27 +4,31 @@ public sealed class InvestigationFlow : MonoBehaviour
 {
     [SerializeField] private EvidenceController evidence;
     [SerializeField] private DialogueRunner dialogue;
+    [SerializeField] private SessionController session;
+    [SerializeField] private PalmShadowCue shadow;
 
     public bool CanPresent => evidence.OpenNote != null &&
-        evidence.OpenNote.id == "N1" &&
-        evidence.Status("N1") == EvidenceController.EvidenceState.Read &&
+        evidence.Status(evidence.OpenNote.id) == EvidenceController.EvidenceState.Read &&
+        NodeFor(evidence.OpenNote.id) != null &&
         dialogue.CanBeginEvidenceDialogue;
 
     private void OnEnable()
     {
         dialogue.ChoiceCompleted += ResolveChoice;
         dialogue.NodeCompleted += OnNodeCompleted;
+        dialogue.ReplyStarted += OnReplyStarted;
     }
 
     private void OnDisable()
     {
         dialogue.ChoiceCompleted -= ResolveChoice;
         dialogue.NodeCompleted -= OnNodeCompleted;
+        dialogue.ReplyStarted -= OnReplyStarted;
     }
 
     public bool Present()
     {
-        if (!CanPresent || !dialogue.BeginEvidenceDialogue("D06"))
+        if (!CanPresent || !dialogue.BeginEvidenceDialogue(NodeFor(evidence.OpenNote.id)))
             return false;
 
         evidence.Close();
@@ -33,13 +37,32 @@ public sealed class InvestigationFlow : MonoBehaviour
 
     private void ResolveChoice(string nodeId, DialogueChoice choice)
     {
-        if (nodeId == "D06")
-            evidence.ResolveContradiction("N1", choice.id);
+        string note = nodeId switch { "D06" => "N1", "D08" => "N2", "D10" => "N3", _ => null };
+        if (note != null && evidence.ResolveContradiction(note, choice.id) && note == "N3")
+            session.Data.disputedClaims.Add(new JournalClaim("N3", "Эхо", "Если попрощаешься, Анна исчезнет"));
     }
 
     private void OnNodeCompleted(string nodeId)
     {
         if (nodeId == "D07")
             evidence.RevealNext("N2");
+        else if (nodeId == "D09")
+            evidence.RevealNext("N3");
+        else if (nodeId == "D11")
+            session.BeginFinale();
     }
+
+    private void OnReplyStarted(string choiceId)
+    {
+        if (choiceId == "D10-В-2")
+            shadow.PlayOnce();
+    }
+
+    private string NodeFor(string id) => id switch
+    {
+        "N1" => "D06",
+        "N2" when session.Data.dateExposed => "D08",
+        "N3" when session.Data.nicknameExposed => "D10",
+        _ => null
+    };
 }

@@ -94,10 +94,20 @@ public sealed class EvidenceController : MonoBehaviour
             !string.Equals(note.correctChoiceId, choiceId, StringComparison.Ordinal))
             return false;
 
-        if (id != "N1")
-            return false;
-
-        session.Data.dateExposed = true;
+        switch (id)
+        {
+            case "N1":
+                session.Data.dateExposed = true;
+                break;
+            case "N2" when session.Data.dateExposed:
+                session.Data.nicknameExposed = true;
+                break;
+            case "N3" when session.Data.nicknameExposed:
+                session.Data.ruleExposed = true;
+                break;
+            default:
+                return false;
+        }
         states[id] = EvidenceState.ContradictionResolved;
         ContradictionResolved?.Invoke(id);
         Changed?.Invoke();
@@ -106,8 +116,13 @@ public sealed class EvidenceController : MonoBehaviour
 
     public bool RevealNext(string id)
     {
-        if (session.State != GameState.Investigation || id != "N2" || !session.Data.dateExposed ||
-            Status(id) != EvidenceState.Hidden)
+        bool prerequisite = id switch
+        {
+            "N2" => session.Data.dateExposed,
+            "N3" => session.Data.nicknameExposed,
+            _ => false
+        };
+        if (session.State != GameState.Investigation || !prerequisite || Status(id) != EvidenceState.Hidden)
             return false;
 
         Reveal(id);
