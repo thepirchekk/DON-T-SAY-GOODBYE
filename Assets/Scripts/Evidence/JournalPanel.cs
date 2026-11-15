@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class JournalPanel : MonoBehaviour
+{
+    [SerializeField] private SessionController session;
+    [SerializeField] private EvidenceController evidence;
+    [SerializeField] private GameObject[] cards;
+    [SerializeField] private TextMesh[] labels;
+    [SerializeField] private TextMesh readingText;
+
+    private bool journalOpen;
+    private int page;
+
+    public bool IsShowing => journalOpen || evidence.OpenNote != null;
+    public event Action Changed;
+
+    private void OnEnable()
+    {
+        evidence.Changed += OnEvidenceChanged;
+        session.OnSessionReset += ResetView;
+        session.OnPhaseChanged += OnPhaseChanged;
+    }
+
+    private void OnDisable()
+    {
+        evidence.Changed -= OnEvidenceChanged;
+        session.OnSessionReset -= ResetView;
+        session.OnPhaseChanged -= OnPhaseChanged;
+    }
+
+    public void ToggleJournal()
+    {
+        if (!session.CanUseJournal || session.IsPaused)
+            return;
+
+        journalOpen = !journalOpen;
+        page = 0;
+        Changed?.Invoke();
+    }
+
+    public void Submit(int index)
+    {
+        if (journalOpen)
+        {
+            if (index == 2)
+                ToggleJournal();
+            else
+            {
+                page += index == 0 ? -1 : 1;
+                Changed?.Invoke();
+            }
+            return;
+        }
+
+        if (index == 0)
+            evidence.MarkRead();
+        else if (index == 1)
+            evidence.ToggleSide();
+        else if (index == 2)
+            evidence.Close();
+    }
+
+    public void Refresh()
+    {
+        if (session.IsPaused)
+            return;
+
+        if (journalOpen)
+        {
+            var pages = BuildPages();
+            page = Mathf.Clamp(page, 0, Mathf.Max(0, pages.Count - 1));
+            string content = pages.Count == 0 ? "Журнал пока пуст." : pages[page];
+            ShowText("Журнал\n" + content);
+            SetCard(0, page > 0 ? "Предыдущая" : null);
+            SetCard(1, page + 1 < pages.Count ? "Следующая" : null);
+            SetCard(2, "Закрыть");
+        }
+        else if (evidence.OpenNote is EvidenceDefinition note)
+        {
+            ShowText(evidence.ShowsBack ? note.title + "\n" + note.id : note.title + "\n\n" + note.text);
+            SetCard(0, evidence.Status(note.id) == EvidenceController.EvidenceState.Available && !evidence.ShowsBack
+                ? "Я прочитал" : null);
+            SetCard(1, "Перевернуть");
+            SetCard(2, "Закрыть");
+        }
+    }
+
+    private List<string> BuildPages()
+    {
+        var result = new List<string>();
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var claim in session.Data.disputedClaims)
+        {
+            EvidenceDefinition note = evidence.Find(claim.evidenceId);
+            bool read = session.Data.readNoteIds.Contains(claim.evidenceId);
+            result.Add(read && note != null
+                ? $"{note.title}\n{note.text}\n\n{claim.speaker}: {claim.text}"
+                : $"{claim.speaker}: {claim.text}");
+            written.Add(claim.evidenceId);
+        }
+
+        foreach (string id in session.Data.readNoteIds)
+        {
+            EvidenceDefinition note = evidence.Find(id);
+            if (note != null && !written.Contains(id))
+                result.Add($"{note.title}\n{note.text}\n\nСпорная реплика\n{note.disputedQuote}");
+        }
+        return result;
+    }
+
+    private void ShowText(string text)
+    {
+        readingText.characterSize = 0.0185f;
+        readingText.text = TableText.Wrap(text, 46);
+    }
+
+    private void SetCard(int index, string text)
+    {
+        cards[index].SetActive(text != null);
+        if (text == null)
+            return;
+        labels[index].characterSize = 0.022f;
+        labels[index].text = TableText.Wrap(text, 14);
+    }
+
+    private void OnEvidenceChanged() => Changed?.Invoke();
+
+    private void OnPhaseChanged(GameState state)
+    {
+        if (state is GameState.Placement or GameState.Menu)
+            ResetView();
+    }
+
+    private void ResetView()
+    {
+        journalOpen = false;
+        page = 0;
+        Changed?.Invoke();
+    }
+}

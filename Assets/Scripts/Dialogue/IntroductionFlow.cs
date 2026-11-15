@@ -21,6 +21,7 @@ public sealed class IntroductionFlow : MonoBehaviour
         : training == TrainingStep.RestoreContact ? "Верните ладонь, чтобы продолжить." : "";
 
     public event System.Action Changed;
+    public event System.Action N1Requested;
 
     private void OnEnable()
     {
@@ -63,6 +64,7 @@ public sealed class IntroductionFlow : MonoBehaviour
         }
 
         N1Opened = true;
+        N1Requested?.Invoke();
         Changed?.Invoke();
     }
 

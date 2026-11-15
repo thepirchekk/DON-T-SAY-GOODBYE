@@ -1,5 +1,3 @@
-using System;
-using System.Text;
 using UnityEngine;
 
 public sealed class DialoguePanel : MonoBehaviour
@@ -10,6 +8,7 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh subtitle;
     [SerializeField] private IntroductionFlow introduction;
+    [SerializeField] private JournalPanel journal;
 
     private void OnEnable()
     {
@@ -55,15 +54,17 @@ public sealed class DialoguePanel : MonoBehaviour
 
     public void Refresh()
     {
-        if (session.IsPaused)
+        if (session.IsPaused || (journal != null && journal.IsShowing))
             return;
+
+        subtitle.characterSize = 0.023f;
 
         if (introduction != null && introduction.AwaitingIntro)
         {
             SetCard(0, "Начать сеанс");
             SetCard(1, null);
             SetCard(2, null);
-            subtitle.text = Wrap("Это игра. Все голоса и события постановочные. В любой момент можно открыть паузу.", 41);
+            subtitle.text = TableText.Wrap("Это игра. Все голоса и события постановочные. В любой момент можно открыть паузу.", 41);
         }
         else if (runner.IsPlaying)
         {
@@ -72,7 +73,7 @@ public sealed class DialoguePanel : MonoBehaviour
             SetCard(1, "Повторить");
             SetCard(2, null);
             string text = training ? runner.Subtitle + "\n\n" + introduction.TrainingInstruction : runner.Subtitle;
-            subtitle.text = Wrap(text, 41);
+            subtitle.text = TableText.Wrap(text, 41);
         }
         else if (runner.HasPendingNode)
         {
@@ -94,7 +95,7 @@ public sealed class DialoguePanel : MonoBehaviour
             ClearCards();
             if (runner.IsFinished && introduction != null && introduction.HasUnlockedN1)
             {
-                SetCard(0, introduction.N1Opened ? null : "Открыть N1");
+                SetCard(0, "Открыть N1");
                 subtitle.text = "Рабочая карточка появилась\nу правой кромки доски.";
             }
             else
@@ -117,36 +118,7 @@ public sealed class DialoguePanel : MonoBehaviour
             return;
 
         labels[index].characterSize = 0.022f;
-        labels[index].text = Wrap(text, 14);
+        labels[index].text = TableText.Wrap(text, 14);
     }
 
-    private static string Wrap(string prose, int width)
-    {
-        var result = new StringBuilder();
-        foreach (string paragraph in prose.Split('\n'))
-        {
-            if (result.Length > 0)
-                result.Append('\n');
-            int columns = 0;
-            foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                if (columns > 0)
-                {
-                    if (columns + 1 + word.Length > width)
-                    {
-                        result.Append('\n');
-                        columns = 0;
-                    }
-                    else
-                    {
-                        result.Append(' ');
-                        columns++;
-                    }
-                }
-                result.Append(word);
-                columns += word.Length;
-            }
-        }
-        return result.ToString();
-    }
 }

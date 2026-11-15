@@ -5,11 +5,12 @@ public sealed class SessionDebugView : MonoBehaviour
 {
     [SerializeField] private SessionController session;
     [SerializeField] private PlanchetteAnimator planchette;
+    [SerializeField] private EvidenceController evidence;
     private bool journal;
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(12, 12, 295, 248), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(12, 12, 295, 290), GUI.skin.box);
         string phase = session.State switch
         {
             GameState.Introduction => "Знакомство",
@@ -34,17 +35,31 @@ public sealed class SessionDebugView : MonoBehaviour
             if (GUILayout.Button("Далее"))
                 planchette.Finish();
         }
-        GUI.enabled = session.CanUseJournal;
-        if (GUILayout.Button(journal ? "Закрыть журнал" : "Открыть журнал"))
-            journal = !journal;
-        GUI.enabled = true;
-        if (journal && session.CanUseJournal)
+        if (evidence != null)
         {
-            if (session.Data.disputedClaims.Count == 0)
-                GUILayout.Label("Журнал пока пуст.");
-            foreach (var claim in session.Data.disputedClaims)
-                GUILayout.Label($"{claim.speaker}: {claim.text}");
+            GUI.enabled = session.State == GameState.Investigation && !session.IsPaused;
+            GUILayout.BeginHorizontal();
+            foreach (string id in new[] { "N1", "N2", "N3" })
+            {
+                if (GUILayout.Button(id))
+                    evidence.OpenForDebug(id);
+            }
+            GUILayout.EndHorizontal();
         }
+        else
+        {
+            GUI.enabled = session.CanUseJournal;
+            if (GUILayout.Button(journal ? "Закрыть журнал" : "Открыть журнал"))
+                journal = !journal;
+            if (journal && session.CanUseJournal)
+            {
+                if (session.Data.disputedClaims.Count == 0)
+                    GUILayout.Label("Журнал пока пуст.");
+                foreach (var claim in session.Data.disputedClaims)
+                    GUILayout.Label($"{claim.speaker}: {claim.text}");
+            }
+        }
+        GUI.enabled = true;
         if (GUILayout.Button("Новый сеанс"))
         {
             journal = false;

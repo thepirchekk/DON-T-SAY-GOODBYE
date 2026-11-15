@@ -55,6 +55,15 @@ public sealed class InputRouter : MonoBehaviour
         commandFrame = Time.frameCount;
     }
 
+    public bool TryMenuAction()
+    {
+        if (!session.CanUseJournal || session.IsPaused || commandFrame == Time.frameCount)
+            return false;
+
+        commandFrame = Time.frameCount;
+        return true;
+    }
+
     public void ResetInput()
     {
         pendingChoice = -1;

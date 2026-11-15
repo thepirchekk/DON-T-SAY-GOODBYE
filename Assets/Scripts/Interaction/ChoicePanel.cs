@@ -10,6 +10,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private SessionController session;
     [SerializeField] private ContactInput contactInput;
     [SerializeField] private DialoguePanel dialoguePanel;
+    [SerializeField] private JournalPanel journal;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject choices;
@@ -31,6 +32,8 @@ public sealed class ChoicePanel : MonoBehaviour
         router.ChoiceSelected += OnChoiceSelected;
         router.ResponseStarted += OnResponseStarted;
         session.OnOverlayChanged += RefreshOverlay;
+        if (journal != null)
+            journal.Changed += RefreshOverlay;
     }
 
     private void OnDisable()
@@ -40,6 +43,8 @@ public sealed class ChoicePanel : MonoBehaviour
         router.ChoiceSelected -= OnChoiceSelected;
         router.ResponseStarted -= OnResponseStarted;
         session.OnOverlayChanged -= RefreshOverlay;
+        if (journal != null)
+            journal.Changed -= RefreshOverlay;
     }
 
 #if UNITY_EDITOR
@@ -55,7 +60,12 @@ public sealed class ChoicePanel : MonoBehaviour
         if (!ready)
             return;
 
-        if (index < 0)
+        if (index == -2 && journal != null)
+        {
+            if (router.TryMenuAction())
+                journal.ToggleJournal();
+        }
+        else if (index == -1)
             router.Pause();
         else if (choices.activeInHierarchy && index < choices.transform.childCount)
             router.SelectChoice(index, dialoguePanel != null || contactInput.UsesHands, dialoguePanel == null);
@@ -87,6 +97,12 @@ public sealed class ChoicePanel : MonoBehaviour
 
     private void OnChoiceSelected(int index)
     {
+        if (journal != null && journal.IsShowing)
+        {
+            journal.Submit(index);
+            return;
+        }
+
         if (dialoguePanel != null)
         {
             dialoguePanel.Submit(index);
@@ -117,6 +133,8 @@ public sealed class ChoicePanel : MonoBehaviour
             status.text = "Проверьте положение доски.\nЗатем выберите «Продолжить».";
         else if (paused)
             status.text = "Пауза";
+        else if (journal != null && journal.IsShowing)
+            journal.Refresh();
         else if (dialoguePanel != null)
             dialoguePanel.Refresh();
         else if (questionPending)
@@ -155,6 +173,8 @@ public sealed class ChoicePanel : MonoBehaviour
 
         if (keyboard.escapeKey.wasPressedThisFrame)
             SubmitCard(-1);
+        else if (keyboard.jKey.wasPressedThisFrame)
+            SubmitCard(-2);
         else if (mouse.leftButton.wasPressedThisFrame && !mouse.rightButton.isPressed &&
             Physics.Raycast(ray, out RaycastHit hit, 4f) &&
             hit.collider.GetComponentInParent<ChoiceCard>() is ChoiceCard card)
