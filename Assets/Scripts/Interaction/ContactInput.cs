@@ -34,6 +34,22 @@ public sealed class ContactInput : MonoBehaviour
     public bool IsOverContactMark(Vector3 point) =>
         controllerContact.InZone(point + controllerContact.transform.up * 0.1f, config);
 
+    public bool TryGetPlacementPointer(out Ray ray, out bool pinch)
+    {
+        bool leftValid = leftPalm.TryGetPointer(out Ray leftRay);
+        bool rightValid = rightPalm.TryGetPointer(out Ray rightRay);
+        if (leftValid && (!rightValid || leftPalm.PinchHeld))
+        {
+            ray = leftRay;
+            pinch = leftPalm.PinchHeld;
+            return true;
+        }
+
+        ray = rightRay;
+        pinch = rightValid && rightPalm.PinchHeld;
+        return rightValid;
+    }
+
     private void Awake() => gate = new ContactGate(config);
 
     private void OnEnable()

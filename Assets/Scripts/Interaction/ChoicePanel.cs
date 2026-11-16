@@ -13,6 +13,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private JournalPanel journal;
     [SerializeField] private RitualPanel ritual;
     [SerializeField] private ResultsPanel results;
+    [SerializeField] private PlacementControls placementControls;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject choices;
@@ -56,13 +57,20 @@ public sealed class ChoicePanel : MonoBehaviour
 #if UNITY_EDITOR
     private void Update()
     {
-        if ((ready || session.State == GameState.Menu) && editorCamera != null && Keyboard.current != null && Mouse.current != null)
+        if ((ready || session.State == GameState.Menu || session.State == GameState.Placement) &&
+            editorCamera != null && Keyboard.current != null && Mouse.current != null)
             ReadEditorInput();
     }
 #endif
 
     public void SubmitCard(int index)
     {
+        if (session.State == GameState.Placement && placementControls != null)
+        {
+            if (index is <= -7 and >= -12 && router.TryMenuAction())
+                placementControls.Submit(index);
+            return;
+        }
         if (session.State == GameState.Menu && results != null)
         {
             if (index == -5 && router.TryMenuAction())

@@ -10,6 +10,18 @@ public sealed class PalmContactSensor : MonoBehaviour
     public bool IsTracked => hand.IsTrackedDataValid && hand.IsHighConfidence;
     public bool PinchHeld => hand.GetIndexFingerIsPinching();
 
+    public bool TryGetPointer(out Ray ray)
+    {
+        if (IsTracked && hand.GetPointerPose(out Pose pose))
+        {
+            ray = new Ray(pose.position, pose.rotation * Vector3.forward);
+            return true;
+        }
+
+        ray = default;
+        return false;
+    }
+
     public bool TrySample(ContactConfig config, out bool insideEntry, out bool insideExit)
     {
         insideEntry = insideExit = false;

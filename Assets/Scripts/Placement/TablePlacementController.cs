@@ -13,6 +13,7 @@ public sealed class TablePlacementController : MonoBehaviour
 
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private SessionController session;
+    [SerializeField] private ContactInput contact;
     [SerializeField] private OVRCameraRig rig;
     [SerializeField] private Camera playerCamera;
     [SerializeField] private LineRenderer rayView;
@@ -26,6 +27,8 @@ public sealed class TablePlacementController : MonoBehaviour
     private string feedback;
     private OVRInput.Controller activeController = OVRInput.Controller.RTouch;
     private int placementStartFrame;
+    private bool horizontalHeld;
+    private bool waitForPinchRelease = true;
 
     private void OnEnable() => session.OnPhaseChanged += OnPhaseChanged;
     private void OnDisable() => session.OnPhaseChanged -= OnPhaseChanged;
@@ -33,7 +36,13 @@ public sealed class TablePlacementController : MonoBehaviour
     private void OnPhaseChanged(GameState phase)
     {
         if (phase == GameState.Placement)
+        {
             placementStartFrame = Time.frameCount;
+            waitForPinchRelease = true;
+            hasInitialHeight = false;
+            horizontalHeld = false;
+            feedback = null;
+        }
         else
             rayView.enabled = false;
 
@@ -62,7 +71,10 @@ public sealed class TablePlacementController : MonoBehaviour
     {
         if (session.State is not (GameState.Placement or GameState.Introduction or GameState.Investigation or GameState.Finale) ||
             session.IsPaused || (session.State == GameState.Placement && placementStartFrame == Time.frameCount))
+        {
+            rayView.enabled = false;
             return;
+        }
 
         if (!ReadInput(out Ray ray, out Vector2 adjust, out bool select,
                 out bool confirm, out bool reset))
@@ -71,19 +83,14 @@ public sealed class TablePlacementController : MonoBehaviour
             return;
         }
 
-        if (!hasInitialHeight)
-        {
-            planeHeight = playerCamera.transform.position.y - DefaultTableOffset;
-#if UNITY_EDITOR
-            if (editorTable != null)
-                planeHeight = editorTable.bounds.max.y;
-#endif
-            hasInitialHeight = true;
-        }
+        EnsureInitialHeight();
 
         if (reset)
         {
-            placement.BeginManualPlacement();
+            if (session.State == GameState.Placement)
+                placement.UseManualPlacement();
+            else
+                placement.BeginManualPlacement();
             hasInitialHeight = false;
             feedback = null;
             UpdateInstructions();
@@ -94,34 +101,91 @@ public sealed class TablePlacementController : MonoBehaviour
         if (session.State != GameState.Placement || placement.IsConfirmed)
             return;
 
-        float heightDelta = adjust.y * VerticalSpeed * Time.unscaledDeltaTime;
-        float yawDelta = adjust.x * RotationSpeed * Time.unscaledDeltaTime;
-        if (heightDelta != 0f || yawDelta != 0f)
+        if (placement.IsAutoPreview)
         {
-            planeHeight += heightDelta;
-            placement.AdjustPreview(heightDelta, yawDelta);
+            planeHeight = placement.PreviewPose.position.y;
+            if (!horizontalHeld && Mathf.Abs(adjust.x) > 0.5f)
+                placement.FlipAutomaticFacing();
         }
+        else
+        {
+            AdjustManual(adjust.y * VerticalSpeed * Time.unscaledDeltaTime, adjust.x * RotationSpeed * Time.unscaledDeltaTime);
+        }
+        horizontalHeld = Mathf.Abs(adjust.x) > 0.5f;
 
         bool pointsAtPlane = ManualSessionPlacement.TryPointOnPlane(ray, planeHeight, out Vector3 end);
         rayView.SetPosition(0, ray.origin);
         rayView.SetPosition(1, pointsAtPlane ? end : ray.GetPoint(2f));
 
-        if (select)
+        if (select && !PointsAtControl(ray))
         {
             feedback = placement.SelectSurface(ray, planeHeight, playerCamera.transform.position)
                 ? null : "Направьте луч вниз на поверхность стола.";
         }
         else if (confirm)
         {
-            Vector2 size = MeasureAvailableArea();
-            if (!placement.HasSurface)
-                feedback = "Сначала укажите поверхность лучом.";
-            else if (!placement.ConfirmManualPlacement(size))
-                feedback = "Рамка не помещается. Выберите другой участок стола.";
+            Confirm();
         }
 
         UpdateInstructions();
     }
+
+    public void UseManualPlacement()
+    {
+        placement.UseManualPlacement();
+        hasInitialHeight = false;
+        feedback = null;
+        UpdateInstructions();
+    }
+
+    public void AdjustFromPanel(float height, float yaw)
+    {
+        EnsureInitialHeight();
+        if (placement.IsAutoPreview)
+        {
+            if (yaw != 0)
+                placement.FlipAutomaticFacing();
+        }
+        else
+        {
+            AdjustManual(height, yaw);
+        }
+        UpdateInstructions();
+    }
+
+    public void Confirm()
+    {
+        if (!placement.HasSurface)
+            feedback = "Сначала укажите поверхность лучом.";
+        else if (!placement.ConfirmPlacement(MeasureAvailableArea()))
+            feedback = "Рамка не помещается. Выберите другой участок стола.";
+        UpdateInstructions();
+    }
+
+    private void EnsureInitialHeight()
+    {
+        if (hasInitialHeight)
+            return;
+
+        planeHeight = playerCamera.transform.position.y - DefaultTableOffset;
+#if UNITY_EDITOR
+        if (editorTable != null)
+            planeHeight = editorTable.bounds.max.y;
+#endif
+        hasInitialHeight = true;
+    }
+
+    private void AdjustManual(float height, float yaw)
+    {
+        if (height == 0f && yaw == 0f)
+            return;
+
+        planeHeight += height;
+        placement.AdjustPreview(height, yaw);
+    }
+
+    private static bool PointsAtControl(Ray ray) =>
+        Physics.Raycast(ray, out RaycastHit hit, 4f) && hit.collider.GetComponentInParent<ChoiceCard>() != null;
 
     private Vector2 MeasureAvailableArea()
     {
@@ -179,6 +243,17 @@ public sealed class TablePlacementController : MonoBehaviour
             }
         }
 #endif
+        if (session.State == GameState.Placement && contact.UsesHands)
+        {
+            adjust = Vector2.zero;
+            confirm = reset = false;
+            bool valid = contact.TryGetPlacementPointer(out ray, out bool held);
+            select = valid && held && !waitForPinchRelease;
+            waitForPinchRelease = !valid || held;
+            return valid;
+        }
+
+        waitForPinchRelease = true;
         const OVRInput.Controller left = OVRInput.Controller.LTouch;
         const OVRInput.Controller right = OVRInput.Controller.RTouch;
         bool leftTracked = IsTracked(left);
@@ -215,11 +290,15 @@ public sealed class TablePlacementController : MonoBehaviour
 #endif
         string controls = desktop
             ? "ЛКМ — поверхность · Стрелки — высота и поворот\nEnter — рамка помещается · R — разместить заново"
-            : "Trigger — поверхность · Стик — высота и поворот\nA/X — рамка помещается · B/Y — разместить заново";
+            : contact.UsesHands
+                ? "Pinch — выбрать поверхность лучом.\nВысота, поворот и подтверждение — на карточках."
+                : "Trigger — поверхность · Стик — высота и поворот\nA/X — рамка помещается · B/Y — ручное размещение";
         string restart = desktop ? "R" : "B/Y";
         string message = placement.IsConfirmed
             ? $"Доска размещена.\n{restart} — разместить заново."
-            : $"{SafetyText}\n\n{controls}\n{feedback}";
+            : placement.IsAutoPreview
+                ? $"Найден подходящий стол. Проверьте передний край.\n{SafetyText}\n\n{controls}\n{feedback}"
+                : $"{SafetyText}\n\n{controls}\n{feedback}";
         if (instructions.text != message)
             instructions.text = message;
     }

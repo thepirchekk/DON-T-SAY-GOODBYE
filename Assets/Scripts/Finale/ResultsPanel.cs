@@ -88,9 +88,9 @@ public sealed class ResultsPanel : MonoBehaviour
         else if (menu.activeSelf)
         {
             menu.SetActive(false);
-            if (phase == GameState.Placement)
-                contact.StopInput();
         }
+        if (phase == GameState.Placement)
+            contact.BeginInput();
         Notify();
     }
 
