@@ -18,11 +18,12 @@ public sealed class AtmosphereController : MonoBehaviour
     private readonly Queue<AtmosphereCue> pending = new();
     private MaterialPropertyBlock properties;
     private AtmosphereCue active;
+    private int queuedCaptions;
     private float elapsed;
     private bool playing;
 
     public string Caption => active != null && session.CanRunAtmosphere ? active.subtitle : "";
-    public bool BlocksReply => active != null && !string.IsNullOrEmpty(active.subtitle);
+    public bool BlocksReply => queuedCaptions > 0 || HasCaption(active);
     public event Action Changed;
 
     private void Awake() => properties = new MaterialPropertyBlock();
@@ -48,6 +49,7 @@ public sealed class AtmosphereController : MonoBehaviour
         session.OnPhaseChanged -= OnPhaseChanged;
         session.OnSessionReset -= ResetCues;
         pending.Clear();
+        queuedCaptions = 0;
         playing = false;
         active = null;
         if (source != null)
@@ -76,6 +78,12 @@ public sealed class AtmosphereController : MonoBehaviour
             if (cue.id == id && HasFlag(cue.triggerFlag) && started.Add(cue.id))
             {
                 pending.Enqueue(cue);
+                if (HasCaption(cue))
+                {
+                    queuedCaptions++;
+                    if (active != null)
+                        Changed?.Invoke();
+                }
                 RefreshPlayback();
                 return;
             }
@@ -99,6 +107,8 @@ public sealed class AtmosphereController : MonoBehaviour
                 return;
 
             active = pending.Dequeue();
+            if (HasCaption(active))
+                queuedCaptions--;
             elapsed = 0;
             playing = true;
             source.outputAudioMixerGroup = active.output;
@@ -122,6 +132,8 @@ public sealed class AtmosphereController : MonoBehaviour
 
     private static float Duration(AtmosphereCue cue) =>
         cue.audio != null ? Mathf.Max(cue.duration, cue.audio.length) : cue.duration;
+
+    private static bool HasCaption(AtmosphereCue cue) => cue != null && !string.IsNullOrEmpty(cue.subtitle);
 
     private void Render(float progress)
     {
@@ -165,6 +177,7 @@ public sealed class AtmosphereController : MonoBehaviour
     private void ClearPlayback()
     {
         pending.Clear();
+        queuedCaptions = 0;
         StopCue();
     }
 

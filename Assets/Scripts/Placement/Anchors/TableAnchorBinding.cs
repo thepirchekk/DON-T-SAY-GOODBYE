@@ -16,6 +16,7 @@ public sealed class TableAnchorBinding : MonoBehaviour
     private TableAnchor bound;
     private int revision;
     private bool restorationRequested;
+    private bool quitting;
 
     public bool HasSavedAnchor => Service.Available && ReadId(out _);
     public bool HasLostCurrentAnchor => bound != null && !Service.IsTracked(bound);
@@ -34,8 +35,13 @@ public sealed class TableAnchorBinding : MonoBehaviour
         session.OnPhaseChanged -= OnPhaseChanged;
         placement.PlacementConfirmed -= OnConfirmed;
         placement.PlacementCleared -= Clear;
-        Clear();
+        if (!quitting && gameObject.scene.isLoaded)
+            Clear();
+        else
+            revision++;
     }
+
+    private void OnApplicationQuit() => quitting = true;
 
     private void OnPhaseChanged(GameState state)
     {
