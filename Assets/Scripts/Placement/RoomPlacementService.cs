@@ -17,8 +17,10 @@ public sealed class RoomPlacementService : MonoBehaviour
     public bool AcceptsAutomatic => !manualPreferred && !HasSurface && !IsConfirmed;
     public Pose PreviewPose => automatic?.Pose ?? manualPlacement.Pose;
     public TablePlacement? CurrentPlacement { get; private set; }
+    public string PlacementNotice { get; private set; }
     public event Action<TablePlacement> PlacementConfirmed;
     public event Action PlacementCleared;
+    public event Action PlacementNoticeChanged;
 
     private void Awake() => BeginManualPlacement();
 
@@ -28,9 +30,16 @@ public sealed class RoomPlacementService : MonoBehaviour
         automatic = null;
         manualPreferred = false;
         CurrentPlacement = null;
+        PlacementNotice = null;
         preview.SetActive(false);
         board.SetActive(false);
         PlacementCleared?.Invoke();
+    }
+
+    public void ReportPlacementNotice(string notice)
+    {
+        PlacementNotice = notice;
+        PlacementNoticeChanged?.Invoke();
     }
 
     public bool SelectSurface(Ray ray, float height, Vector3 playerPosition)
@@ -42,6 +51,7 @@ public sealed class RoomPlacementService : MonoBehaviour
         manualPreferred = true;
         ApplyPreviewPose();
         preview.SetActive(true);
+        ReportPlacementNotice(null);
         return true;
     }
 
@@ -95,6 +105,7 @@ public sealed class RoomPlacementService : MonoBehaviour
         manualPreferred = true;
         manualPlacement.Reset();
         preview.SetActive(false);
+        ReportPlacementNotice(null);
     }
 
     public bool ConfirmPlacement(Vector2 availableSize)

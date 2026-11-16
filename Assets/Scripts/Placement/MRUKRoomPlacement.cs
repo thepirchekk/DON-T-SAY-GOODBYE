@@ -13,6 +13,7 @@ public sealed class MRUKRoomPlacement : MonoBehaviour
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private MRUK roomKit;
     [SerializeField] private Camera playerCamera;
+    [SerializeField] private TableAnchorBinding anchorBinding;
 
     private int requestVersion;
     private bool permissionRequested;
@@ -30,6 +31,8 @@ public sealed class MRUKRoomPlacement : MonoBehaviour
     {
         int version = ++requestVersion;
         if (state != GameState.Placement)
+            return;
+        if (anchorBinding != null && anchorBinding.HasSavedAnchor)
             return;
 
         if (Application.isEditor || Application.platform != RuntimePlatform.Android)

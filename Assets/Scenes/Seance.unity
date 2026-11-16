@@ -14729,6 +14729,8 @@ GameObject:
   - component: {fileID: 1809567845}
   - component: {fileID: 1809567849}
   - component: {fileID: 1809567848}
+  - component: {fileID: 1809567851}
+  - component: {fileID: 1809567850}
   m_Layer: 0
   m_Name: Table Placement
   m_TagString: Untagged
@@ -14824,6 +14826,36 @@ MonoBehaviour:
   placement: {fileID: 1809567846}
   roomKit: {fileID: 1281754863}
   playerCamera: {fileID: 1580405888}
+  anchorBinding: {fileID: 1809567850}
+--- !u!114 &1809567850
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1809567844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2688cb8573f03794f8b0308327a059f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableAnchorBinding
+  session: {fileID: 598719012}
+  placement: {fileID: 1809567846}
+  boardRoot: {fileID: 2041649296}
+  provider: {fileID: 1809567851}
+  preferenceKey: DontSayGoodbye.TableAnchorId
+--- !u!114 &1809567851
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1809567844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37007650b3a41a442a66379516f9cb53, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AnchorService
 --- !u!1 &1830626007
 GameObject:
   m_ObjectHideFlags: 0

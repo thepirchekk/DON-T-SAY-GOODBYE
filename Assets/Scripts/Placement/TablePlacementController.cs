@@ -30,8 +30,17 @@ public sealed class TablePlacementController : MonoBehaviour
     private bool horizontalHeld;
     private bool waitForPinchRelease = true;
 
-    private void OnEnable() => session.OnPhaseChanged += OnPhaseChanged;
-    private void OnDisable() => session.OnPhaseChanged -= OnPhaseChanged;
+    private void OnEnable()
+    {
+        session.OnPhaseChanged += OnPhaseChanged;
+        placement.PlacementNoticeChanged += UpdateInstructions;
+    }
+
+    private void OnDisable()
+    {
+        session.OnPhaseChanged -= OnPhaseChanged;
+        placement.PlacementNoticeChanged -= UpdateInstructions;
+    }
 
     private void OnPhaseChanged(GameState phase)
     {
@@ -299,6 +308,8 @@ public sealed class TablePlacementController : MonoBehaviour
             : placement.IsAutoPreview
                 ? $"Найден подходящий стол. Проверьте передний край.\n{SafetyText}\n\n{controls}\n{feedback}"
                 : $"{SafetyText}\n\n{controls}\n{feedback}";
+        if (!string.IsNullOrEmpty(placement.PlacementNotice))
+            message += "\n" + placement.PlacementNotice;
         if (instructions.text != message)
             instructions.text = message;
     }
