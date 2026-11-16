@@ -12,12 +12,15 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private RitualPanel ritual;
     [SerializeField] private ResultsPanel results;
     [SerializeField] private AtmosphereController atmosphere;
+    [SerializeField] private SettingsStore settings;
+    [SerializeField] private HintController hints;
 
     private void OnEnable()
     {
         runner.Changed += Refresh;
         if (atmosphere != null)
             atmosphere.Changed += Refresh;
+        hints.Changed += Refresh;
         if (introduction != null)
             introduction.Changed += Refresh;
         if (ritual != null)
@@ -29,6 +32,7 @@ public sealed class DialoguePanel : MonoBehaviour
         runner.Changed -= Refresh;
         if (atmosphere != null)
             atmosphere.Changed -= Refresh;
+        hints.Changed -= Refresh;
         if (introduction != null)
             introduction.Changed -= Refresh;
         if (ritual != null)
@@ -81,7 +85,7 @@ public sealed class DialoguePanel : MonoBehaviour
         if (session.IsPaused || (journal != null && journal.IsShowing))
             return;
 
-        subtitle.characterSize = 0.023f;
+        subtitle.characterSize = 0.023f * settings.TextMultiplier;
         if (session.State == GameState.Results && results != null)
         {
             results.Refresh();
@@ -91,9 +95,8 @@ public sealed class DialoguePanel : MonoBehaviour
         if (atmosphere != null && atmosphere.BlocksReply)
         {
             ClearCards();
-            subtitle.text = string.IsNullOrEmpty(atmosphere.Caption)
-                ? "Связь прервана. Верните ладонь на отметку."
-                : TableText.Wrap(atmosphere.Caption, 41);
+            subtitle.text = session.ContactIdle ? "Связь прервана. Верните ладонь на отметку."
+                : settings.Subtitles ? TableText.Wrap(atmosphere.Caption, 41) : "";
             return;
         }
 
@@ -110,7 +113,9 @@ public sealed class DialoguePanel : MonoBehaviour
             SetCard(0, !training || !runner.OutputComplete ? "Далее" : null);
             SetCard(1, "Повторить");
             SetCard(2, null);
-            string text = training ? runner.Subtitle + "\n\n" + introduction.TrainingInstruction : runner.Subtitle;
+            string text = settings.Subtitles ? runner.Subtitle : "";
+            if (training)
+                text += "\n\n" + introduction.TrainingInstruction;
             subtitle.text = TableText.Wrap(text, 41);
             if (session.State == GameState.Ending && results != null)
                 results.AddSkipCard();

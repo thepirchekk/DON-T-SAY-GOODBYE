@@ -67,6 +67,16 @@ public sealed class InputRouter : MonoBehaviour
         return true;
     }
 
+    public bool TryPausedAction()
+    {
+        if (!session.IsStoryPhase || !session.IsPaused || commandFrame == Time.frameCount)
+            return false;
+
+        commandFrame = Time.frameCount;
+        MenuActionAccepted?.Invoke();
+        return true;
+    }
+
     public void ResetInput()
     {
         pendingChoice = -1;

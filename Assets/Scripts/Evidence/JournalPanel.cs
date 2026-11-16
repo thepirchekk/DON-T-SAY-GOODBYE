@@ -10,12 +10,15 @@ public sealed class JournalPanel : MonoBehaviour
     [SerializeField] private GameObject[] cards;
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh readingText;
+    [SerializeField] private HintController hints;
+    [SerializeField] private SettingsStore settings;
 
     private bool journalOpen;
     private int page;
     private static readonly string[] NoteIds = { "N1", "N2", "N3" };
 
     public bool IsShowing => journalOpen || evidence.OpenNote != null;
+    public bool IsJournalOpen => journalOpen;
     public event Action Changed;
 
     private void OnEnable()
@@ -103,12 +106,13 @@ public sealed class JournalPanel : MonoBehaviour
 
     public void ShowAvailableNotes()
     {
-        readingText.characterSize = 0.023f;
+        readingText.characterSize = 0.023f * settings.TextMultiplier;
         readingText.text = "Выберите записку.";
         for (int i = 0; i < NoteIds.Length; i++)
         {
             string id = NoteIds[i];
-            SetCard(i, evidence.Status(id) == EvidenceController.EvidenceState.Hidden ? null : $"Открыть {id}");
+            string marker = hints.HighlightedNote == id ? "→ " : "";
+            SetCard(i, evidence.Status(id) == EvidenceController.EvidenceState.Hidden ? null : $"{marker}Открыть {id}");
         }
     }
 
@@ -137,7 +141,7 @@ public sealed class JournalPanel : MonoBehaviour
 
     private void ShowText(string text)
     {
-        readingText.characterSize = 0.0185f;
+        readingText.characterSize = 0.0185f * settings.TextMultiplier;
         readingText.text = TableText.Wrap(text, 46);
     }
 

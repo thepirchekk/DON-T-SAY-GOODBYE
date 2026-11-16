@@ -11,8 +11,7 @@ public sealed class ResultsPanel : MonoBehaviour
     [SerializeField] private GameObject[] cards;
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh status;
-    [SerializeField] private SessionAudio sessionAudio;
-    [SerializeField] private TextMesh calmEffectsLabel;
+    [SerializeField] private SettingsStore settings;
 
     public event Action Changed;
 
@@ -28,36 +27,10 @@ public sealed class ResultsPanel : MonoBehaviour
         endings.Changed -= Notify;
     }
 
-    public void StartSession()
-    {
-        if (session.State == GameState.Menu)
-            session.BeginNewSession();
-    }
-
     public void ReturnToMenu()
     {
         if (session.State == GameState.Results)
             session.ResetSession();
-    }
-
-    public void ToggleCalmEffects()
-    {
-        if (session.State != GameState.Menu || sessionAudio == null)
-            return;
-
-        sessionAudio.SetCalmEffects(!sessionAudio.CalmEffects);
-        RefreshCalmEffectsLabel();
-    }
-
-    public void Exit()
-    {
-        if (session.State != GameState.Menu)
-            return;
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.ExitPlaymode();
-#else
-        Application.Quit();
-#endif
     }
 
     public void SkipEpilogue() => endings.ShowResults();
@@ -78,7 +51,7 @@ public sealed class ResultsPanel : MonoBehaviour
         cards[2].SetActive(false);
         TableText.SetCardLabel(labels[0], "В меню");
         string unlocked = string.Join(", ", endings.UnlockedTitles());
-        status.characterSize = 0.022f;
+        status.characterSize = 0.022f * settings.TextMultiplier;
         status.text = TableText.Wrap(endings.Result.title + "\n" + endings.Result.resultText + "\n\nОткрытые концовки\n" + unlocked, 43);
     }
 
@@ -87,7 +60,6 @@ public sealed class ResultsPanel : MonoBehaviour
         bool show = phase == GameState.Menu;
         if (show)
         {
-            RefreshCalmEffectsLabel();
             var head = playerCamera.transform;
             Vector3 direction = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             if (direction.sqrMagnitude < 0.0001f)
@@ -104,13 +76,6 @@ public sealed class ResultsPanel : MonoBehaviour
         if (phase == GameState.Placement)
             contact.BeginInput();
         Notify();
-    }
-
-    private void RefreshCalmEffectsLabel()
-    {
-        if (calmEffectsLabel != null)
-            TableText.SetCardLabel(calmEffectsLabel, sessionAudio.CalmEffects
-                ? "Спокойные эффекты: вкл." : "Спокойные эффекты: выкл.");
     }
 
     private void Notify() => Changed?.Invoke();

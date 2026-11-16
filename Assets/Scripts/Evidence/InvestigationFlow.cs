@@ -8,10 +8,10 @@ public sealed class InvestigationFlow : MonoBehaviour
     [SerializeField] private PalmShadowCue shadow;
     [SerializeField] private ContactInput contact;
 
-    public bool CanPresent => evidence.OpenNote != null &&
-        evidence.Status(evidence.OpenNote.id) == EvidenceController.EvidenceState.Read &&
-        NodeFor(evidence.OpenNote.id) != null &&
-        dialogue.CanBeginEvidenceDialogue;
+    public bool CanPresent => evidence.OpenNote != null && dialogue.CanBeginEvidenceDialogue &&
+        (evidence.Status(evidence.OpenNote.id) == EvidenceController.EvidenceState.Read && NodeFor(evidence.OpenNote.id) != null ||
+        evidence.Status(evidence.OpenNote.id) == EvidenceController.EvidenceState.ContradictionResolved &&
+        evidence.NextUnresolvedNote() != null);
 
     private void OnEnable()
     {
@@ -31,7 +31,13 @@ public sealed class InvestigationFlow : MonoBehaviour
 
     public bool Present()
     {
-        if (!CanPresent || !dialogue.BeginEvidenceDialogue(NodeFor(evidence.OpenNote.id)))
+        if (!CanPresent)
+            return false;
+
+        string id = evidence.OpenNote.id;
+        bool repeated = evidence.Status(id) == EvidenceController.EvidenceState.ContradictionResolved;
+        bool began = repeated ? dialogue.QueueEvidenceRemark("D17") : dialogue.BeginEvidenceDialogue(NodeFor(id));
+        if (!began)
             return false;
 
         evidence.Close();

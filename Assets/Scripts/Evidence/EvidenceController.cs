@@ -23,6 +23,7 @@ public sealed class EvidenceController : MonoBehaviour
     public bool ShowsBack { get; private set; }
     public event Action Changed;
     public event Action<string> ContradictionResolved;
+    public event Action Progressed;
 
     private void OnEnable()
     {
@@ -46,6 +47,17 @@ public sealed class EvidenceController : MonoBehaviour
         {
             if (slot.definition.id == id)
                 return slot.definition;
+        }
+        return null;
+    }
+
+    public string NextUnresolvedNote()
+    {
+        foreach (var slot in slots)
+        {
+            string id = slot.definition.id;
+            if (Status(id) is EvidenceState.Available or EvidenceState.Read)
+                return id;
         }
         return null;
     }
@@ -83,6 +95,7 @@ public sealed class EvidenceController : MonoBehaviour
         if (!session.Data.readNoteIds.Contains(OpenNote.id))
             session.Data.readNoteIds.Add(OpenNote.id);
 
+        Progressed?.Invoke();
         Changed?.Invoke();
         return true;
     }
@@ -110,6 +123,7 @@ public sealed class EvidenceController : MonoBehaviour
         }
         states[id] = EvidenceState.ContradictionResolved;
         ContradictionResolved?.Invoke(id);
+        Progressed?.Invoke();
         Changed?.Invoke();
         return true;
     }

@@ -7,13 +7,7 @@ public sealed class SessionAudio : MonoBehaviour
     [SerializeField] private InputRouter input;
     [SerializeField] private AudioSource uiSource;
     [SerializeField] private AudioClip selection;
-    [SerializeField, Range(0, 1)] private float master = 0.85f;
-    [SerializeField, Range(0, 1)] private float voice = 0.9f;
-    [SerializeField, Range(0, 1)] private float effects = 0.65f;
-
     public bool CalmEffects { get; private set; }
-
-    private void Start() => ApplyVolumes(master, voice, effects);
 
     private void OnEnable()
     {

@@ -15,6 +15,7 @@ public sealed class ContactInput : MonoBehaviour
     [SerializeField] private PalmContactSensor rightPalm;
     [SerializeField] private GameObject leftInteractors;
     [SerializeField] private GameObject rightInteractors;
+    [SerializeField] private SettingsStore settings;
 
     private ContactGate gate;
     private Source source;
@@ -38,15 +39,17 @@ public sealed class ContactInput : MonoBehaviour
     {
         bool leftValid = leftPalm.TryGetPointer(out Ray leftRay);
         bool rightValid = rightPalm.TryGetPointer(out Ray rightRay);
-        if (leftValid && (!rightValid || leftPalm.PinchHeld))
+        bool leftPinch = leftValid && leftPalm.PinchHeld;
+        bool rightPinch = rightValid && rightPalm.PinchHeld;
+        if (leftValid && (!rightValid || (leftPinch != rightPinch ? leftPinch : settings.LeftHanded)))
         {
             ray = leftRay;
-            pinch = leftPalm.PinchHeld;
+            pinch = leftPinch;
             return true;
         }
 
         ray = rightRay;
-        pinch = rightValid && rightPalm.PinchHeld;
+        pinch = rightPinch;
         return rightValid;
     }
 
@@ -56,12 +59,14 @@ public sealed class ContactInput : MonoBehaviour
     {
         gate.ContactChanged += RouteContact;
         session.OnSafetyPauseChanged += ResetContactCycle;
+        session.OnSessionReset += ResetSessionContact;
     }
 
     private void OnDisable()
     {
         gate.ContactChanged -= RouteContact;
         session.OnSafetyPauseChanged -= ResetContactCycle;
+        session.OnSessionReset -= ResetSessionContact;
         StopInput();
     }
 
@@ -135,7 +140,8 @@ public sealed class ContactInput : MonoBehaviour
             controllerInteractors.SetActive(controllerReady);
         }
         bool contact = false;
-        bool valid = session.IsStoryPhase && controllerReady && controllerContact.Sample(config, ref contactController, out contact);
+        bool valid = session.IsStoryPhase && controllerReady &&
+            controllerContact.Sample(config, settings.LeftHanded, ref contactController, out contact);
         UpdateGate(valid, contact, contact, true);
         if (gate.State is ContactGate.ContactState.NoContact or ContactGate.ContactState.ContactIdle)
             contactController = OVRInput.Controller.None;
@@ -149,7 +155,7 @@ public sealed class ContactInput : MonoBehaviour
             leftEntry = leftExit = rightEntry = rightExit = false;
         handContactArmed |= (leftValid || rightValid) && !leftEntry && !rightEntry;
         if (contactHand == null && handContactArmed)
-            contactHand = leftEntry ? leftPalm : rightEntry ? rightPalm : null;
+            contactHand = leftEntry && (!rightEntry || settings.LeftHanded) ? leftPalm : rightEntry ? rightPalm : null;
 
         bool leftOwns = contactHand == leftPalm;
         bool rightOwns = contactHand == rightPalm;
@@ -193,6 +199,8 @@ public sealed class ContactInput : MonoBehaviour
     }
 
     private void ResetContactCycle(bool _) => ChangeSource(Source.None);
+
+    private void ResetSessionContact() => ChangeSource(Source.None);
 
     private void UpdateGate(bool valid, bool insideEntry, bool insideExit, bool focused)
     {

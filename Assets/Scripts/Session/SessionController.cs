@@ -1,11 +1,16 @@
 using System;
+using System.IO;
 using UnityEngine;
 
 public sealed class SessionController : MonoBehaviour
 {
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private bool startAtPlacement;
+    [SerializeField] private string checkpointFile = "checkpoint.json";
 
+    private CheckpointStore checkpoints;
+    private SessionData menuCheckpoint;
+    private SessionData phaseEntry;
     private bool userPaused;
     private bool safetyPaused;
     private bool hasContact;
@@ -24,11 +29,14 @@ public sealed class SessionController : MonoBehaviour
     public bool CanRunAtmosphere => CanAdvanceStory;
     public bool CanUseJournal => IsStoryPhase && !safetyPaused;
     public float PhaseElapsed { get; private set; }
+    public CheckpointStore.LoadStatus CheckpointStatus { get; private set; }
 
     public event Action<GameState> OnPhaseChanged;
     public event Action OnOverlayChanged;
     public event Action<bool> OnSafetyPauseChanged;
     public event Action OnSessionReset;
+
+    private void Awake() => checkpoints = new CheckpointStore(Path.Combine(Application.persistentDataPath, checkpointFile));
 
     private void OnEnable()
     {
@@ -45,7 +53,7 @@ public sealed class SessionController : MonoBehaviour
     private void Start()
     {
         if (startAtPlacement)
-            BeginNewSession();
+            StartFrom(null);
         else
             ResetSession();
     }
@@ -58,21 +66,81 @@ public sealed class SessionController : MonoBehaviour
 
     public void BeginNewSession()
     {
-        ResetSession();
-        SetPhase(GameState.Placement);
+        if (State != GameState.Menu)
+            return;
+
+        checkpoints.Clear();
+        StartFrom(null);
+    }
+
+    public bool ContinueSession()
+    {
+        if (State != GameState.Menu || menuCheckpoint == null)
+            return false;
+
+        StartFrom(menuCheckpoint);
+        return true;
     }
 
     public void ResetSession()
+    {
+        ResetRuntime();
+        placement.BeginManualPlacement();
+        CheckpointStatus = checkpoints.Load(out menuCheckpoint);
+        OnPhaseChanged?.Invoke(State);
+        OnOverlayChanged?.Invoke();
+    }
+
+    public bool Relocate()
+    {
+        if (!IsStoryPhase || !IsPaused || !focused)
+            return false;
+
+        userPaused = safetyPaused = false;
+        placement.BeginManualPlacement();
+        return true;
+    }
+
+    public bool RestartPhase()
+    {
+        if (!IsStoryPhase || !IsPaused || !focused || phaseEntry == null || !placement.IsConfirmed)
+            return false;
+
+        var checkpoint = phaseEntry;
+        ResetRuntime();
+        LoadPhaseEntry(checkpoint);
+        SetPhase(checkpoint.phase);
+        return true;
+    }
+
+    private void StartFrom(SessionData checkpoint)
+    {
+        ResetRuntime();
+        if (checkpoint != null)
+            LoadPhaseEntry(checkpoint);
+        else
+            phaseEntry = CheckpointStore.Snapshot(Data, GameState.Introduction);
+        phaseAfterPlacement = phaseEntry.phase;
+        placement.BeginManualPlacement();
+        SetPhase(GameState.Placement);
+    }
+
+    private void ResetRuntime()
     {
         Data = new SessionData { phase = GameState.Menu };
         PhaseElapsed = 0;
         userPaused = safetyPaused = hasContact = false;
         phaseAfterPlacement = GameState.Introduction;
         elapsedBeforePlacement = 0;
-        placement.BeginManualPlacement();
+        phaseEntry = null;
         OnSessionReset?.Invoke();
-        OnPhaseChanged?.Invoke(State);
-        OnOverlayChanged?.Invoke();
+    }
+
+    private void LoadPhaseEntry(SessionData checkpoint)
+    {
+        phaseEntry = checkpoint;
+        Data = CheckpointStore.Snapshot(checkpoint, checkpoint.phase);
+        Data.phase = GameState.Menu;
     }
 
     private void OnPlacementConfirmed(TablePlacement result)
@@ -99,6 +167,7 @@ public sealed class SessionController : MonoBehaviour
         if (State != GameState.Introduction || IsPaused)
             return false;
 
+        SavePhaseEntry(GameState.Investigation);
         SetPhase(GameState.Investigation);
         return true;
     }
@@ -109,6 +178,7 @@ public sealed class SessionController : MonoBehaviour
             !Data.dateExposed || !Data.nicknameExposed || !Data.ruleExposed)
             return false;
 
+        SavePhaseEntry(GameState.Finale);
         SetPhase(GameState.Finale);
         return true;
     }
@@ -127,8 +197,15 @@ public sealed class SessionController : MonoBehaviour
         if (State != GameState.Ending || IsPaused || string.IsNullOrEmpty(Data.endingId))
             return false;
 
+        checkpoints.Clear();
         SetPhase(GameState.Results);
         return true;
+    }
+
+    private void SavePhaseEntry(GameState phase)
+    {
+        phaseEntry = CheckpointStore.Snapshot(Data, phase);
+        checkpoints.Save(phaseEntry);
     }
 
 #if UNITY_EDITOR

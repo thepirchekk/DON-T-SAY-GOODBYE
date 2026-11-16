@@ -172,6 +172,32 @@ public sealed class DialogueRunner : MonoBehaviour
         return true;
     }
 
+    public bool QueueEvidenceRemark(string nodeId)
+    {
+        if (!CanBeginEvidenceDialogue || !byId.TryGetValue(nodeId, out var node) || node.choices.Length != 1)
+            return false;
+
+        if (!BeginEvidenceDialogue(nodeId))
+            return false;
+
+        selectedChoice = node.choices[0];
+        pendingNode = node;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public string ChoiceText(string choiceId)
+    {
+        int separator = choiceId.IndexOf('-');
+        if (separator < 1 || !byId.TryGetValue(choiceId.Substring(0, separator), out var node))
+            return null;
+
+        foreach (var choice in node.choices)
+            if (choice.id == choiceId)
+                return choice.text;
+        return null;
+    }
+
     public bool QueueScripted(string nodeId, int choiceIndex = 0, bool includeAlternatePrefix = false)
     {
         if (session.State is not (GameState.Finale or GameState.Ending) || !session.CanSelectChoice ||

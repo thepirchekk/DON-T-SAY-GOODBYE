@@ -13,6 +13,8 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private JournalPanel journal;
     [SerializeField] private RitualPanel ritual;
     [SerializeField] private ResultsPanel results;
+    [SerializeField] private SessionMenu sessionMenu;
+    [SerializeField] private HintController hints;
     [SerializeField] private PlacementControls placementControls;
     [SerializeField] private Transform boardRoot;
     [SerializeField] private GameObject panel;
@@ -35,6 +37,7 @@ public sealed class ChoicePanel : MonoBehaviour
         router.ChoiceSelected += OnChoiceSelected;
         router.ResponseStarted += OnResponseStarted;
         session.OnOverlayChanged += RefreshOverlay;
+        session.OnSessionReset += router.ResetInput;
         if (journal != null)
             journal.Changed += RefreshOverlay;
         if (results != null)
@@ -48,6 +51,7 @@ public sealed class ChoicePanel : MonoBehaviour
         router.ChoiceSelected -= OnChoiceSelected;
         router.ResponseStarted -= OnResponseStarted;
         session.OnOverlayChanged -= RefreshOverlay;
+        session.OnSessionReset -= router.ResetInput;
         if (journal != null)
             journal.Changed -= RefreshOverlay;
         if (results != null)
@@ -73,12 +77,8 @@ public sealed class ChoicePanel : MonoBehaviour
         }
         if (session.State == GameState.Menu && results != null)
         {
-            if (index == -5 && router.TryMenuAction())
-                results.StartSession();
-            else if (index == -6 && router.TryMenuAction())
-                results.Exit();
-            else if (index == -13 && router.TryMenuAction())
-                results.ToggleCalmEffects();
+            if (router.TryMenuAction())
+                sessionMenu.SubmitMenu(index);
             return;
         }
         if (session.State == GameState.Results && results != null)
@@ -90,7 +90,11 @@ public sealed class ChoicePanel : MonoBehaviour
         if (!ready)
             return;
 
-        if (index == -2 && journal != null)
+        if (index <= -30 && router.TryPausedAction())
+            sessionMenu.SubmitPaused(index);
+        else if (index == -15 && hints != null && hints.Available && router.TryMenuAction())
+            hints.ShowHelp();
+        else if (index == -2 && journal != null)
         {
             if (router.TryMenuAction())
                 journal.ToggleJournal();

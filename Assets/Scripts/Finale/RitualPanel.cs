@@ -8,6 +8,7 @@ public sealed class RitualPanel : MonoBehaviour
     [SerializeField] private GameObject[] cards;
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh status;
+    [SerializeField] private SettingsStore settings;
     [SerializeField] private GameObject explanation;
     [SerializeField] private GameObject cancel;
     [SerializeField] private GameObject circleHighlight;
@@ -59,7 +60,7 @@ public sealed class RitualPanel : MonoBehaviour
 
     public void Refresh()
     {
-        status.characterSize = 0.023f;
+        status.characterSize = 0.023f * settings.TextMultiplier;
         SetCard(0, null);
         SetCard(1, null);
         SetCard(2, null);
