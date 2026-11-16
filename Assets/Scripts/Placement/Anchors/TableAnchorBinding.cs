@@ -18,6 +18,7 @@ public sealed class TableAnchorBinding : MonoBehaviour
     private bool restorationRequested;
 
     public bool HasSavedAnchor => Service.Available && ReadId(out _);
+    public bool HasLostCurrentAnchor => bound != null && !Service.IsTracked(bound);
 
     private void Awake() => originalParent = boardRoot.parent;
 

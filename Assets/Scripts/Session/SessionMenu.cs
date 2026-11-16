@@ -31,6 +31,13 @@ public sealed class SessionMenu : MonoBehaviour
 
     public void SubmitMenu(int command)
     {
+        if (session.PassthroughBlocked)
+        {
+            if (command == -6)
+                Exit();
+            return;
+        }
+
         if (settingsOpen)
         {
             switch (command)

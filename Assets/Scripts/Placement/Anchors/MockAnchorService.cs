@@ -8,8 +8,10 @@ public sealed class MockAnchorService : MonoBehaviour, IAnchorService
     [SerializeField] private bool failCreate;
     [SerializeField] private bool failLoad;
     [SerializeField] private bool failSave;
+    [SerializeField] private bool loseTracking;
 
     public bool Available => true;
+    public bool IsTracked(TableAnchor anchor) => !loseTracking && anchor.Transform != null;
 
     public Task<TableAnchor> Create(Pose pose) =>
         Task.FromResult(failCreate ? null : MakeAnchor(pose, Guid.NewGuid()));

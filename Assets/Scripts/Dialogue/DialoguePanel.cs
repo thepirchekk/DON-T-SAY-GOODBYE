@@ -82,7 +82,7 @@ public sealed class DialoguePanel : MonoBehaviour
 
     public void Refresh()
     {
-        if (session.IsPaused || (journal != null && journal.IsShowing))
+        if (session.IsPaused || session.ContactTrackingInterrupted || (journal != null && journal.IsShowing))
             return;
 
         subtitle.characterSize = 0.023f * settings.TextMultiplier;

@@ -71,6 +71,7 @@ public sealed class DialogueRunner : MonoBehaviour
         session.OnPhaseChanged += OnPhaseChanged;
         session.OnSessionReset += ClearDialogue;
         session.OnOverlayChanged += UpdateVoicePlayback;
+        session.OnSafetyPauseChanged += OnSafetyPause;
         planchette.Completed += OnPlanchetteCompleted;
     }
 
@@ -79,6 +80,7 @@ public sealed class DialogueRunner : MonoBehaviour
         session.OnPhaseChanged -= OnPhaseChanged;
         session.OnSessionReset -= ClearDialogue;
         session.OnOverlayChanged -= UpdateVoicePlayback;
+        session.OnSafetyPauseChanged -= OnSafetyPause;
         planchette.Completed -= OnPlanchetteCompleted;
         if (voice != null)
             voice.Stop();
@@ -118,15 +120,22 @@ public sealed class DialogueRunner : MonoBehaviour
 
     private void UpdateVoicePlayback()
     {
-        if (activeNode == null || pausedPlayback == !session.CanAdvanceStory)
+        bool shouldPause = !session.CanAdvanceStory;
+        if (activeNode == null || pausedPlayback == shouldPause)
             return;
 
-        pausedPlayback = !session.CanAdvanceStory;
+        pausedPlayback = shouldPause;
         if (pausedPlayback)
             voice.Pause();
         else
             voice.UnPause();
         Changed?.Invoke();
+    }
+
+    private void OnSafetyPause(bool paused)
+    {
+        if (paused)
+            pendingCommand = OutputCommand.None;
     }
 
     public bool SelectChoice(int index)

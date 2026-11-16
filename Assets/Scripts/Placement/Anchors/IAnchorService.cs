@@ -5,6 +5,7 @@ using UnityEngine;
 public interface IAnchorService
 {
     bool Available { get; }
+    bool IsTracked(TableAnchor anchor);
     Task<TableAnchor> Create(Pose pose);
     Task<TableAnchor> Load(Guid id);
     Task<bool> Save(TableAnchor anchor);

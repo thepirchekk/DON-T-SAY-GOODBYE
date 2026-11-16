@@ -79,7 +79,8 @@ public sealed class TablePlacementController : MonoBehaviour
     private void Update()
     {
         if (session.State is not (GameState.Placement or GameState.Introduction or GameState.Investigation or GameState.Finale) ||
-            session.IsPaused || (session.State == GameState.Placement && placementStartFrame == Time.frameCount))
+            session.IsPaused || (session.State == GameState.Placement &&
+                (!session.CanPlace || placementStartFrame == Time.frameCount)))
         {
             rayView.enabled = false;
             return;
@@ -164,6 +165,9 @@ public sealed class TablePlacementController : MonoBehaviour
 
     public void Confirm()
     {
+        if (!session.CanPlace)
+            return;
+
         if (!placement.HasSurface)
             feedback = "Сначала укажите поверхность лучом.";
         else if (!placement.ConfirmPlacement(MeasureAvailableArea()))

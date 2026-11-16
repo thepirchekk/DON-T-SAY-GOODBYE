@@ -165,10 +165,14 @@ public sealed class ChoicePanel : MonoBehaviour
             return;
 
         bool paused = session.IsPaused;
-        choices.SetActive(!paused);
+        choices.SetActive(!paused && !session.ContactTrackingInterrupted);
+        pauseLabel.transform.parent.gameObject.SetActive(!session.IsSafetyPaused || session.CanResume);
         pauseLabel.text = paused ? "Продолжить" : "Пауза";
         if (session.IsSafetyPaused)
-            status.text = "Проверьте положение доски.\nЗатем выберите «Продолжить».";
+            status.text = TableText.Wrap(session.SafetyNotice, 42) +
+                (session.CanResume ? "\nЗатем выберите «Продолжить»." : "");
+        else if (session.ContactTrackingInterrupted)
+            status.text = "Связь прервана.\nДождитесь восстановления отслеживания.";
         else if (paused)
             status.text = "Пауза";
         else if (journal != null && journal.IsShowing)

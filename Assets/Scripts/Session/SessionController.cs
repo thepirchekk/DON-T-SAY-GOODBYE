@@ -4,6 +4,20 @@ using UnityEngine;
 
 public sealed class SessionController : MonoBehaviour
 {
+    [Flags]
+    public enum SafetyFault
+    {
+        None = 0,
+        Focus = 1,
+        ApplicationSuspended = 2,
+        HeadsetRemoved = 4,
+        HeadTracking = 8,
+        ContactTracking = 16,
+        Anchor = 32,
+        Passthrough = 64,
+        RuntimeFocus = 128
+    }
+
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private bool startAtPlacement;
     [SerializeField] private string checkpointFile = "checkpoint.json";
@@ -14,7 +28,9 @@ public sealed class SessionController : MonoBehaviour
     private bool userPaused;
     private bool safetyPaused;
     private bool hasContact;
-    private bool focused = true;
+    private bool invalidContactPose;
+    private SafetyFault activeFaults;
+    private SafetyFault safetyReason;
     private GameState phaseAfterPlacement = GameState.Introduction;
     private float elapsedBeforePlacement;
 
@@ -22,14 +38,26 @@ public sealed class SessionController : MonoBehaviour
     public GameState State => Data.phase;
     public bool IsSafetyPaused => safetyPaused;
     public bool IsPaused => userPaused || safetyPaused;
+    public bool PassthroughBlocked => activeFaults.HasFlag(SafetyFault.Passthrough);
+    public bool CanPlace => State == GameState.Placement && activeFaults == SafetyFault.None;
+    public bool ContactTrackingInterrupted => invalidContactPose;
+    public bool CanResume => !safetyPaused || activeFaults == SafetyFault.None;
     public bool IsStoryPhase => State is GameState.Introduction or GameState.Investigation or GameState.Finale or GameState.Ending;
     public bool ContactIdle => IsStoryPhase && !hasContact;
-    public bool CanSelectChoice => IsStoryPhase && !IsPaused;
+    public bool CanSelectChoice => IsStoryPhase && !IsPaused && !invalidContactPose;
     public bool CanAdvanceStory => CanSelectChoice && hasContact;
     public bool CanRunAtmosphere => CanAdvanceStory;
     public bool CanUseJournal => IsStoryPhase && !safetyPaused;
     public float PhaseElapsed { get; private set; }
     public CheckpointStore.LoadStatus CheckpointStatus { get; private set; }
+    public string SafetyNotice => (activeFaults != SafetyFault.None ? activeFaults : safetyReason) switch
+    {
+        var fault when fault.HasFlag(SafetyFault.Anchor) => "Положение доски потеряно. Проверьте стол и переместите доску.",
+        var fault when fault.HasFlag(SafetyFault.HeadTracking) => "Положение гарнитуры потеряно. Дождитесь восстановления отслеживания.",
+        var fault when fault.HasFlag(SafetyFault.HeadsetRemoved) => "Сеанс приостановлен после снятия гарнитуры.",
+        var fault when fault.HasFlag(SafetyFault.ContactTracking) => "Отслеживание контактной руки прервано. Проверьте положение доски.",
+        _ => "Сеанс приостановлен. Проверьте положение доски."
+    };
 
     public event Action<GameState> OnPhaseChanged;
     public event Action OnOverlayChanged;
@@ -66,7 +94,7 @@ public sealed class SessionController : MonoBehaviour
 
     public void BeginNewSession()
     {
-        if (State != GameState.Menu)
+        if (State != GameState.Menu || PassthroughBlocked)
             return;
 
         checkpoints.Clear();
@@ -75,7 +103,7 @@ public sealed class SessionController : MonoBehaviour
 
     public bool ContinueSession()
     {
-        if (State != GameState.Menu || menuCheckpoint == null)
+        if (State != GameState.Menu || menuCheckpoint == null || PassthroughBlocked)
             return false;
 
         StartFrom(menuCheckpoint);
@@ -93,17 +121,19 @@ public sealed class SessionController : MonoBehaviour
 
     public bool Relocate()
     {
-        if (!IsStoryPhase || !IsPaused || !focused)
+        if (!IsStoryPhase || !IsPaused || (activeFaults & ~SafetyFault.Anchor) != SafetyFault.None)
             return false;
 
         userPaused = safetyPaused = false;
+        safetyReason = SafetyFault.None;
         placement.BeginManualPlacement();
+        placement.UseManualPlacement();
         return true;
     }
 
     public bool RestartPhase()
     {
-        if (!IsStoryPhase || !IsPaused || !focused || phaseEntry == null || !placement.IsConfirmed)
+        if (!IsStoryPhase || !IsPaused || activeFaults != SafetyFault.None || phaseEntry == null || !placement.IsConfirmed)
             return false;
 
         var checkpoint = phaseEntry;
@@ -129,7 +159,8 @@ public sealed class SessionController : MonoBehaviour
     {
         Data = new SessionData { phase = GameState.Menu };
         PhaseElapsed = 0;
-        userPaused = safetyPaused = hasContact = false;
+        userPaused = safetyPaused = hasContact = invalidContactPose = false;
+        safetyReason = SafetyFault.None;
         phaseAfterPlacement = GameState.Introduction;
         elapsedBeforePlacement = 0;
         phaseEntry = null;
@@ -229,13 +260,14 @@ public sealed class SessionController : MonoBehaviour
 
     public bool TryTogglePause()
     {
-        if (!IsStoryPhase || !focused)
+        if (!IsStoryPhase || activeFaults != SafetyFault.None)
             return false;
 
         if (safetyPaused)
         {
             safetyPaused = false;
             hasContact = false;
+            safetyReason = SafetyFault.None;
             OnSafetyPauseChanged?.Invoke(false);
         }
         else
@@ -257,19 +289,50 @@ public sealed class SessionController : MonoBehaviour
         OnOverlayChanged?.Invoke();
     }
 
-    public void SetFocus(bool hasFocus)
+    public void SetFocus(bool hasFocus) => SetSafetyFault(SafetyFault.Focus, !hasFocus);
+
+    public void SetSafetyFault(SafetyFault fault, bool active)
     {
-        focused = hasFocus;
-        if (focused || !IsStoryPhase || safetyPaused)
+        SafetyFault next = active ? activeFaults | fault : activeFaults & ~fault;
+        if (activeFaults == next)
             return;
 
-        safetyPaused = true;
-        hasContact = false;
-        OnSafetyPauseChanged?.Invoke(true);
+        activeFaults = next;
+        if (active && IsStoryPhase)
+            RequireSafetyAcknowledgement(fault);
+        else
+            OnOverlayChanged?.Invoke();
+    }
+
+    public void SetContactTrackingInterrupted(bool interrupted)
+    {
+        if (invalidContactPose == interrupted)
+            return;
+
+        invalidContactPose = interrupted;
+        OnOverlayChanged?.Invoke();
+    }
+
+    public void RequireSafetyAcknowledgement(SafetyFault reason)
+    {
+        if (!IsStoryPhase)
+            return;
+
+        if ((safetyReason & reason) != reason)
+            Debug.Log($"Session safety: {reason}", this);
+        safetyReason |= reason;
+        if (!safetyPaused)
+        {
+            safetyPaused = true;
+            hasContact = false;
+            invalidContactPose = false;
+            OnSafetyPauseChanged?.Invoke(true);
+        }
         OnOverlayChanged?.Invoke();
     }
 
     private void OnApplicationFocus(bool hasFocus) => SetFocus(hasFocus);
+    private void OnApplicationPause(bool paused) => SetSafetyFault(SafetyFault.ApplicationSuspended, paused);
 
     private void SetPhase(GameState phase, float elapsed = 0)
     {
@@ -279,7 +342,9 @@ public sealed class SessionController : MonoBehaviour
         Data.phase = phase;
         PhaseElapsed = elapsed;
         if (!IsStoryPhase)
-            hasContact = false;
+            hasContact = invalidContactPose = false;
+        else if (activeFaults != SafetyFault.None)
+            RequireSafetyAcknowledgement(activeFaults);
 
         OnPhaseChanged?.Invoke(phase);
         OnOverlayChanged?.Invoke();

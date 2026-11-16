@@ -106,7 +106,7 @@ public sealed class RitualPanel : MonoBehaviour
 
     private void Notify()
     {
-        bool available = session.State == GameState.Finale && !session.IsPaused;
+        bool available = session.State == GameState.Finale && session.CanSelectChoice;
         explanation.SetActive(available && ritual.Step == RitualStep.Routes && !ritual.ExplanationHeard);
         cancel.SetActive(available && ritual.CanCancel);
         circleHighlight.SetActive(available && ritual.Step == RitualStep.PlaceNote);

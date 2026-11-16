@@ -7,6 +7,9 @@ public sealed class AnchorService : MonoBehaviour, IAnchorService
 {
     public bool Available => !Application.isEditor && Application.platform == RuntimePlatform.Android;
 
+    public bool IsTracked(TableAnchor handle) => handle.Transform != null &&
+        handle.Transform.TryGetComponent(out OVRSpatialAnchor anchor) && anchor.Localized && anchor.IsTracked;
+
     public async Task<TableAnchor> Create(Pose pose)
     {
         var anchor = NewAnchor(pose);

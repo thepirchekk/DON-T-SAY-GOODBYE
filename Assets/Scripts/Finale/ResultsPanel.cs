@@ -18,12 +18,14 @@ public sealed class ResultsPanel : MonoBehaviour
     private void OnEnable()
     {
         session.OnPhaseChanged += OnPhaseChanged;
+        session.OnOverlayChanged += RefreshMenu;
         endings.Changed += Notify;
     }
 
     private void OnDisable()
     {
         session.OnPhaseChanged -= OnPhaseChanged;
+        session.OnOverlayChanged -= RefreshMenu;
         endings.Changed -= Notify;
     }
 
@@ -57,8 +59,16 @@ public sealed class ResultsPanel : MonoBehaviour
 
     private void OnPhaseChanged(GameState phase)
     {
-        bool show = phase == GameState.Menu;
-        if (show)
+        RefreshMenu();
+        if (phase is GameState.Menu or GameState.Placement)
+            contact.BeginInput();
+        Notify();
+    }
+
+    private void RefreshMenu()
+    {
+        bool show = session.State == GameState.Menu && !session.PassthroughBlocked;
+        if (show && !menu.activeSelf)
         {
             var head = playerCamera.transform;
             Vector3 direction = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
@@ -67,15 +77,11 @@ public sealed class ResultsPanel : MonoBehaviour
             menu.transform.SetPositionAndRotation(head.position + direction * 1.15f - Vector3.up * 0.08f,
                 Quaternion.LookRotation(direction, Vector3.up));
             menu.SetActive(true);
-            contact.BeginInput();
         }
-        else if (menu.activeSelf)
+        else if (!show && menu.activeSelf)
         {
             menu.SetActive(false);
         }
-        if (phase == GameState.Placement)
-            contact.BeginInput();
-        Notify();
     }
 
     private void Notify() => Changed?.Invoke();

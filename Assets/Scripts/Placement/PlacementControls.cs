@@ -12,7 +12,7 @@ public sealed class PlacementControls : MonoBehaviour
 
     public void Submit(int command)
     {
-        if (session.State != GameState.Placement || session.IsPaused)
+        if (!session.CanPlace)
             return;
 
         switch (command)

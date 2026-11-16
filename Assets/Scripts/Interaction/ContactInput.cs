@@ -196,6 +196,7 @@ public sealed class ContactInput : MonoBehaviour
         contactController = OVRInput.Controller.None;
         gate.Reset();
         router.SetContact(false);
+        session.SetContactTrackingInterrupted(false);
     }
 
     private void ResetContactCycle(bool _) => ChangeSource(Source.None);
@@ -206,9 +207,15 @@ public sealed class ContactInput : MonoBehaviour
     {
         bool active = gate.State == ContactGate.ContactState.Active;
         bool allowed = focused && !router.IsPaused;
+        session.SetContactTrackingInterrupted(allowed && active && !valid);
         gate.Update(valid, insideEntry, insideExit, allowed, Time.unscaledDeltaTime);
-        if (allowed && active && valid && !insideExit && gate.State == ContactGate.ContactState.ContactIdle)
-            TrackedContactWithdrawn?.Invoke();
+        if (allowed && active && gate.State == ContactGate.ContactState.ContactIdle)
+        {
+            if (!valid)
+                session.RequireSafetyAcknowledgement(SessionController.SafetyFault.ContactTracking);
+            else if (!insideExit)
+                TrackedContactWithdrawn?.Invoke();
+        }
     }
 
     private void RouteContact(bool active)
