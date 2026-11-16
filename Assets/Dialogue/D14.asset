@@ -38,7 +38,7 @@ MonoBehaviour:
     - speaker: "\u0410\u043D\u043D\u0430"
       text: "\u0410 \u0442\u0435\u043F\u0435\u0440\u044C \u0442\u043E, \u0447\u0442\u043E
         \u043F\u043E\u043C\u043D\u0438\u043B \u0418\u043B\u044C\u044F"
-      voice: {fileID: 0}
+      voice: {fileID: 8300000, guid: 3c360b49ce7544b4996e326b9294eddb, type: 3}
   - id: "D14-\u0411"
     text: 
     kind: 0
@@ -52,5 +52,5 @@ MonoBehaviour:
     - speaker: "\u0410\u043D\u043D\u0430"
       text: "\u0414\u0430. \u042D\u0442\u043E \u043C\u043E\u044F \u0437\u0430\u043F\u0438\u0441\u043A\u0430.
         \u041C\u043E\u0436\u043D\u043E \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0442\u044C"
-      voice: {fileID: 0}
+      voice: {fileID: 8300000, guid: 2b36d45a9c3155048a24cbd1def93bba, type: 3}
   segments: []

@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05778655c8edc3e4f9f94db956cf0285, type: 3}
+  m_Name: N3
+  m_EditorClassIdentifier: Assembly-CSharp::AtmosphereCue
+  id: N3
+  triggerFlag: RuleExposed
+  animation: {fileID: 0}
+  audio: {fileID: 8300000, guid: 2c9142d7ada9d5e4f9162e695a90eb26, type: 3}
+  output: {fileID: 6249742658787844102, guid: f4d9dee61717bf14eb862ee46f30e4cd, type: 2}
+  subtitle: "\u042D\u0445\u043E \xB7 \u0434\u0432\u0430 \u0433\u043E\u043B\u043E\u0441\u0430\n\u0422\u043E\u043B\u044C\u043A\u043E
+    \u043D\u0435 \u0433\u043E\u0432\u043E\u0440\u0438 \u043F\u0440\u043E\u0449\u0430\u0439"
+  duration: 1.65

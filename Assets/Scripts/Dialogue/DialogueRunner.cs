@@ -9,6 +9,7 @@ public sealed class DialogueRunner : MonoBehaviour
     [SerializeField] private SessionController session;
     [SerializeField] private PlanchetteAnimator planchette;
     [SerializeField] private AudioSource voice;
+    [SerializeField] private AtmosphereController atmosphere;
     [SerializeField] private DialogueNode[] nodes;
     [SerializeField] private string entryNodeId = "D01";
     [SerializeField] private string optionalNodeId = "D05";
@@ -69,6 +70,7 @@ public sealed class DialogueRunner : MonoBehaviour
     {
         session.OnPhaseChanged += OnPhaseChanged;
         session.OnSessionReset += ClearDialogue;
+        session.OnOverlayChanged += UpdateVoicePlayback;
         planchette.Completed += OnPlanchetteCompleted;
     }
 
@@ -76,8 +78,10 @@ public sealed class DialogueRunner : MonoBehaviour
     {
         session.OnPhaseChanged -= OnPhaseChanged;
         session.OnSessionReset -= ClearDialogue;
+        session.OnOverlayChanged -= UpdateVoicePlayback;
         planchette.Completed -= OnPlanchetteCompleted;
-        voice.Stop();
+        if (voice != null)
+            voice.Stop();
     }
 
     private void OnPlanchetteCompleted() => Changed?.Invoke();
@@ -85,22 +89,7 @@ public sealed class DialogueRunner : MonoBehaviour
     private void Update()
     {
         if (!session.CanAdvanceStory)
-        {
-            if (activeNode != null && !pausedPlayback)
-            {
-                voice.Pause();
-                pausedPlayback = true;
-                Changed?.Invoke();
-            }
             return;
-        }
-
-        if (pausedPlayback)
-        {
-            voice.UnPause();
-            pausedPlayback = false;
-            Changed?.Invoke();
-        }
 
         if (pendingReassurance && activeNode != null)
         {
@@ -110,7 +99,7 @@ public sealed class DialogueRunner : MonoBehaviour
             Changed?.Invoke();
         }
 
-        if (pendingNode != null)
+        if (pendingNode != null && (atmosphere == null || !atmosphere.BlocksReply))
             StartReply(pendingNode);
         if (activeNode == null)
             return;
@@ -125,6 +114,19 @@ public sealed class DialogueRunner : MonoBehaviour
 
         if (!textComplete)
             UpdateSubtitle(Time.unscaledDeltaTime);
+    }
+
+    private void UpdateVoicePlayback()
+    {
+        if (activeNode == null || pausedPlayback == !session.CanAdvanceStory)
+            return;
+
+        pausedPlayback = !session.CanAdvanceStory;
+        if (pausedPlayback)
+            voice.Pause();
+        else
+            voice.UnPause();
+        Changed?.Invoke();
     }
 
     public bool SelectChoice(int index)
@@ -351,7 +353,8 @@ public sealed class DialogueRunner : MonoBehaviour
         voice.clip = segment.voice;
         if (voice.clip != null)
             voice.Play();
-        remainingSegment = voice.clip != null ? voice.clip.length : Mathf.Max(1.2f, segment.text.Length * 0.045f);
+        float readingTime = Mathf.Max(1.2f, segment.text.Length * 0.045f);
+        remainingSegment = voice.clip != null ? Mathf.Max(readingTime, voice.clip.length) : readingTime;
         Changed?.Invoke();
     }
 

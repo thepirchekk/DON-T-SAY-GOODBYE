@@ -77,6 +77,8 @@ public sealed class ChoicePanel : MonoBehaviour
                 results.StartSession();
             else if (index == -6 && router.TryMenuAction())
                 results.Exit();
+            else if (index == -13 && router.TryMenuAction())
+                results.ToggleCalmEffects();
             return;
         }
         if (session.State == GameState.Results && results != null)

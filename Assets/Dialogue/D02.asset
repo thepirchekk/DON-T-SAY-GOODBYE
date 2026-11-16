@@ -21,6 +21,10 @@ MonoBehaviour:
   nextId: D03
   requiredFlag: 
   setFlag: 
+  alternatePrefix:
+    speaker: 
+    text: 
+    voice: {fileID: 0}
   choices:
   - id: D02-A
     text: "\u041A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442?"
@@ -28,6 +32,9 @@ MonoBehaviour:
     nextId: 
     returnNodeId: 
     oncePerSession: 0
+    boardText: 
+    stopBeforeTarget: 0
+    followUps: []
     replyOverride: []
   - id: D02-B
     text: "\u041A\u0430\u043A \u043C\u043D\u0435 \u043A \u0442\u0435\u0431\u0435
@@ -36,5 +43,13 @@ MonoBehaviour:
     nextId: 
     returnNodeId: 
     oncePerSession: 0
+    boardText: 
+    stopBeforeTarget: 0
+    followUps: []
     replyOverride: []
-  segments: []
+  segments:
+  - speaker: "\u0410\u043D\u043D\u0430"
+    text: "\u0410\u043D\u043D\u0430. \u0410\u043D\u043D\u0430 \u041B\u0435\u0432\u0438\u043D\u0430.
+      \u0417\u0434\u0435\u0441\u044C \u043C\u043E\u0451 \u0438\u043C\u044F \u0432\u0441\u0451
+      \u0432\u0440\u0435\u043C\u044F \u0441\u0442\u0438\u0440\u0430\u0435\u0442\u0441\u044F"
+    voice: {fileID: 8300000, guid: 9f88eb56b8217004197c498a543660a0, type: 3}

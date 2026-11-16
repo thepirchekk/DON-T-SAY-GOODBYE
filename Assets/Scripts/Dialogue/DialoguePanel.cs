@@ -11,10 +11,13 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private JournalPanel journal;
     [SerializeField] private RitualPanel ritual;
     [SerializeField] private ResultsPanel results;
+    [SerializeField] private AtmosphereController atmosphere;
 
     private void OnEnable()
     {
         runner.Changed += Refresh;
+        if (atmosphere != null)
+            atmosphere.Changed += Refresh;
         if (introduction != null)
             introduction.Changed += Refresh;
         if (ritual != null)
@@ -24,6 +27,8 @@ public sealed class DialoguePanel : MonoBehaviour
     private void OnDisable()
     {
         runner.Changed -= Refresh;
+        if (atmosphere != null)
+            atmosphere.Changed -= Refresh;
         if (introduction != null)
             introduction.Changed -= Refresh;
         if (ritual != null)
@@ -32,6 +37,9 @@ public sealed class DialoguePanel : MonoBehaviour
 
     public void Submit(int index)
     {
+        if (atmosphere != null && atmosphere.BlocksReply)
+            return;
+
         if (session.State == GameState.Ending && index == 2 && results != null)
             results.SkipEpilogue();
         else if (introduction != null && introduction.AwaitingIntro)
@@ -77,6 +85,15 @@ public sealed class DialoguePanel : MonoBehaviour
         if (session.State == GameState.Results && results != null)
         {
             results.Refresh();
+            return;
+        }
+
+        if (atmosphere != null && atmosphere.BlocksReply)
+        {
+            ClearCards();
+            subtitle.text = string.IsNullOrEmpty(atmosphere.Caption)
+                ? "Связь прервана. Верните ладонь на отметку."
+                : TableText.Wrap(atmosphere.Caption, 41);
             return;
         }
 

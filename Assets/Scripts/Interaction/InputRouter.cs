@@ -13,6 +13,7 @@ public sealed class InputRouter : MonoBehaviour
     public bool IsPaused => session.IsPaused;
     public event Action<int> ChoiceSelected;
     public event Action<int> ResponseStarted;
+    public event Action MenuActionAccepted;
 
     public bool SelectChoice(int choice, bool allowWithContact = false, bool respondsToContact = true)
     {
@@ -62,6 +63,7 @@ public sealed class InputRouter : MonoBehaviour
             return false;
 
         commandFrame = Time.frameCount;
+        MenuActionAccepted?.Invoke();
         return true;
     }
 
