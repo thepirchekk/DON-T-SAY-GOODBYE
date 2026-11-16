@@ -240,6 +240,8 @@ public sealed class SessionController : MonoBehaviour
     }
 
 #if UNITY_EDITOR
+    public void RestartDebugSession() => StartFrom(null);
+
     public bool AdvanceDebugPhase()
     {
         if (!IsStoryPhase || IsPaused)

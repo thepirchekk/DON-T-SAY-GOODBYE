@@ -63,7 +63,7 @@ public sealed class SessionDebugView : MonoBehaviour
         if (GUILayout.Button("Новый сеанс"))
         {
             journal = false;
-            session.BeginNewSession();
+            session.RestartDebugSession();
         }
         GUILayout.EndArea();
     }

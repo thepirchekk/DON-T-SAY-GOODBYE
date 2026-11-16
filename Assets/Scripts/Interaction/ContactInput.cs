@@ -25,7 +25,9 @@ public sealed class ContactInput : MonoBehaviour
     private bool leftReady;
     private bool rightReady;
     private bool shown;
+#if UNITY_EDITOR
     private bool editorContactArmed;
+#endif
     private bool handContactArmed;
 
     public ContactGate Gate => gate;
@@ -87,7 +89,8 @@ public sealed class ContactInput : MonoBehaviour
         handData.SetActive(false);
     }
 
-    public void UpdateEditorSample(bool palmMode, bool valid, bool held, bool inZone)
+#if UNITY_EDITOR
+    public void UpdateEditorSample(bool palmMode, bool valid, bool held, bool inZone, bool focused)
     {
         if (!shown)
             return;
@@ -102,10 +105,11 @@ public sealed class ContactInput : MonoBehaviour
 
         editorContactArmed |= !held;
         bool contact = editorContactArmed && held && inZone;
-        UpdateGate(valid, contact, contact, Application.isFocused);
+        UpdateGate(valid, contact, contact, focused);
         if (UsesHands && gate.PlaybackAllowed)
             router.SetContact(true);
     }
+#endif
 
     private void Update()
     {

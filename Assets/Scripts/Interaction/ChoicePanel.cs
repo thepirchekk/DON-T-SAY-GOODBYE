@@ -211,7 +211,7 @@ public sealed class ChoicePanel : MonoBehaviour
         if (keyboard.tabKey.wasPressedThisFrame)
             editorUseHands = !editorUseHands;
         bool held = editorUseHands ? keyboard.hKey.isPressed : keyboard.gKey.isPressed;
-        contactInput.UpdateEditorSample(editorUseHands, !keyboard.iKey.isPressed, held, overContactMark);
+        contactInput.UpdateEditorSample(editorUseHands, !keyboard.iKey.isPressed, held, overContactMark, Application.isFocused);
 
         if (keyboard.escapeKey.wasPressedThisFrame)
             SubmitCard(-1);
