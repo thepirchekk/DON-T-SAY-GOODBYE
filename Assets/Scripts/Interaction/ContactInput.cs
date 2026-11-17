@@ -25,7 +25,7 @@ public sealed class ContactInput : MonoBehaviour
     private bool leftReady;
     private bool rightReady;
     private bool shown;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     private bool editorContactArmed;
 #endif
     private bool handContactArmed;
@@ -75,7 +75,7 @@ public sealed class ContactInput : MonoBehaviour
     public void BeginInput()
     {
         shown = true;
-        if (!Application.isEditor)
+        if (Application.platform == RuntimePlatform.Android)
             handData.SetActive(true);
     }
 
@@ -89,7 +89,7 @@ public sealed class ContactInput : MonoBehaviour
         handData.SetActive(false);
     }
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     public void UpdateEditorSample(bool palmMode, bool valid, bool held, bool inZone, bool focused)
     {
         if (!shown)
@@ -113,7 +113,7 @@ public sealed class ContactInput : MonoBehaviour
 
     private void Update()
     {
-        if (Application.isEditor || !shown)
+        if (Application.platform != RuntimePlatform.Android || !shown)
             return;
 
         if (!Application.isFocused)

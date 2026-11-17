@@ -1,5 +1,5 @@
 using UnityEngine;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
 using UnityEngine.InputSystem;
 #endif
 
@@ -18,7 +18,7 @@ public sealed class TablePlacementController : MonoBehaviour
     [SerializeField] private Camera playerCamera;
     [SerializeField] private LineRenderer rayView;
     [SerializeField] private TextMesh instructions;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     [SerializeField] private BoxCollider editorTable;
 #endif
 
@@ -58,16 +58,20 @@ public sealed class TablePlacementController : MonoBehaviour
         instructions.gameObject.SetActive(phase == GameState.Placement || session.IsStoryPhase);
     }
 
-    private void Start()
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
+    private void Awake()
     {
-#if UNITY_EDITOR
         rig.enabled = false;
         if (editorTable != null)
         {
             playerCamera.transform.SetPositionAndRotation(new Vector3(0, 0.20f, -0.45f),
                 Quaternion.Euler(19, 0, 0));
         }
+    }
 #endif
+
+    private void Start()
+    {
         Transform head = playerCamera.transform;
         Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
         instructions.transform.SetPositionAndRotation(
@@ -181,7 +185,7 @@ public sealed class TablePlacementController : MonoBehaviour
             return;
 
         planeHeight = playerCamera.transform.position.y - DefaultTableOffset;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
         if (editorTable != null)
             planeHeight = editorTable.bounds.max.y;
 #endif
@@ -202,7 +206,7 @@ public sealed class TablePlacementController : MonoBehaviour
 
     private Vector2 MeasureAvailableArea()
     {
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
         if (editorTable != null && placement.HasSurface)
         {
             Pose pose = placement.PreviewPose;
@@ -226,7 +230,7 @@ public sealed class TablePlacementController : MonoBehaviour
 
     private bool ReadInput(out Ray ray, out Vector2 adjust, out bool select, out bool confirm, out bool reset)
     {
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
         if (editorTable != null)
         {
             Keyboard keys = Keyboard.current;
@@ -290,7 +294,7 @@ public sealed class TablePlacementController : MonoBehaviour
     private static bool IsTracked(OVRInput.Controller controller) =>
         OVRInput.GetControllerPositionTracked(controller) && OVRInput.GetControllerOrientationTracked(controller);
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     private static float KeyAxis(bool negative, bool positive) =>
         (positive ? 1f : 0f) - (negative ? 1f : 0f);
 #endif
@@ -298,7 +302,7 @@ public sealed class TablePlacementController : MonoBehaviour
     private void UpdateInstructions()
     {
         bool desktop = false;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
         desktop = editorTable != null;
 #endif
         string controls = desktop

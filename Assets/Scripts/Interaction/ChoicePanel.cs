@@ -1,5 +1,5 @@
 using UnityEngine;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
 using UnityEngine.InputSystem;
 #endif
 
@@ -21,7 +21,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private GameObject choices;
     [SerializeField] private TextMesh status;
     [SerializeField] private TextMesh pauseLabel;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     [SerializeField] private Camera editorCamera;
     private bool editorUseHands;
 #endif
@@ -58,7 +58,7 @@ public sealed class ChoicePanel : MonoBehaviour
             results.Changed -= RefreshOverlay;
     }
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     private void Update()
     {
         if ((ready || session.State == GameState.Menu || session.State == GameState.Placement) &&
@@ -189,7 +189,7 @@ public sealed class ChoicePanel : MonoBehaviour
 
     private void SetDefaultStatus()
     {
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
         if (editorCamera != null)
         {
             status.text = "ЛКМ — выбор · Tab — сменить способ ввода\nG — Grip · H — ладонь · I — потеря tracking · Esc — пауза";
@@ -199,7 +199,7 @@ public sealed class ChoicePanel : MonoBehaviour
         status.text = "Выберите карточку Trigger.\nДля ответа удерживайте Grip над отметкой.";
     }
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN
     private void ReadEditorInput()
     {
         var mouse = Mouse.current;

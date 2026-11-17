@@ -28,7 +28,7 @@ public sealed class PlacementControls : MonoBehaviour
 
     private void OnPhaseChanged(GameState phase)
     {
-        bool visible = phase == GameState.Placement && !Application.isEditor;
+        bool visible = phase == GameState.Placement && Application.platform == RuntimePlatform.Android;
         if (visible)
         {
             Transform head = playerCamera.transform;
