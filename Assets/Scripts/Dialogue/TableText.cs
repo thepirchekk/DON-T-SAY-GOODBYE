@@ -4,45 +4,115 @@ using UnityEngine;
 
 public static class TableText
 {
+    // TextMesh uses one tenth of a world unit per font pixel at characterSize 1.
+    private const float FontPixelScale = 0.1f;
+
     public static void SetCardLabel(TextMesh label, string text)
     {
-        string wrapped = Wrap(text, text.Length > 32 ? 21 : 14);
-        string[] lines = wrapped.Split('\n');
-        int longest = 1;
-        foreach (string line in lines)
-            longest = Mathf.Max(longest, line.Length);
-
-        label.characterSize = Mathf.Min(0.022f, Mathf.Min(0.052f / lines.Length, 0.132f / (longest * 0.62f)));
-        label.text = wrapped;
+        BoxCollider face = label.transform.parent.GetComponentInChildren<BoxCollider>(true);
+        Vector3 size = face == null ? new Vector3(0.15f, 0.06f, 0f)
+            : Vector3.Scale(face.size, face.transform.localScale);
+        Fit(label, text, size.x - 0.027f, size.y - 0.013f, 0.0065f);
     }
 
-    public static string Wrap(string prose, int width)
+    public static void SetStatus(TextMesh label, string text, float multiplier = 1f)
     {
-        var result = new StringBuilder();
-        foreach (string paragraph in prose.Split('\n'))
+        label.alignment = TextAlignment.Center;
+        Fit(label, text, 0.61f, 0.183f, 0.0056f * multiplier);
+    }
+
+    public static void SetReading(TextMesh label, string text, float multiplier)
+    {
+        label.alignment = TextAlignment.Left;
+        Fit(label, text, 0.61f, 0.183f, 0.0055f * multiplier);
+    }
+
+    public static void Fit(TextMesh label, string text, float width, float height, float characterSize)
+    {
+        if (string.IsNullOrEmpty(text))
         {
-            if (result.Length > 0)
+            label.text = "";
+            return;
+        }
+
+        Font font = label.font;
+        font.RequestCharactersInTexture(text + " ", label.fontSize, label.fontStyle);
+        Renderer renderer = label.GetComponent<Renderer>();
+        SetWrapped(label, text, width, characterSize);
+        Vector3 bounds = renderer.localBounds.size;
+        if (bounds.x <= width && bounds.y <= height)
+            return;
+
+        // Reflow at each size. Keeping line breaks from the largest font can
+        // squeeze a short caption into several unnecessarily small lines.
+        float low = characterSize * Mathf.Min(width / Mathf.Max(width, bounds.x), height / Mathf.Max(height, bounds.y));
+        float high = characterSize;
+        for (int step = 0; step < 6; step++)
+        {
+            float candidate = (low + high) * 0.5f;
+            SetWrapped(label, text, width, candidate);
+            bounds = renderer.localBounds.size;
+            if (bounds.x <= width && bounds.y <= height)
+                low = candidate;
+            else
+                high = candidate;
+        }
+        SetWrapped(label, text, width, low);
+    }
+
+    private static void SetWrapped(TextMesh label, string text, float width, float characterSize)
+    {
+        label.characterSize = characterSize;
+        label.text = Wrap(label, text, width / (characterSize * FontPixelScale));
+    }
+
+    public static void PositionPanel(Transform panel, Transform head, float distance, float verticalOffset = 0f)
+    {
+        Vector3 horizontal = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+        if (horizontal.sqrMagnitude < 0.001f)
+            horizontal = Vector3.forward;
+        float pitch = Mathf.Clamp(Vector3.SignedAngle(horizontal, head.forward, head.right), -15f, 22f);
+        Quaternion rotation = Quaternion.LookRotation(horizontal, Vector3.up) * Quaternion.Euler(pitch, 0f, 0f);
+        panel.SetPositionAndRotation(head.position + rotation * new Vector3(0f, verticalOffset, distance), rotation);
+    }
+
+    private static string Wrap(TextMesh label, string text, float width)
+    {
+        Font font = label.font;
+        int fontSize = label.fontSize;
+        FontStyle style = label.fontStyle;
+        float space = font.GetCharacterInfo(' ', out var spaceInfo, fontSize, style) ? spaceInfo.advance : fontSize * 0.3f;
+
+        var result = new StringBuilder(text.Length + 16);
+        string[] paragraphs = text.Replace("\r", "").Split('\n');
+        for (int i = 0; i < paragraphs.Length; i++)
+        {
+            if (i > 0)
                 result.Append('\n');
-            int columns = 0;
-            foreach (string word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            float usedWidth = 0;
+            foreach (string word in paragraphs[i].Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (columns > 0)
+                float wordWidth = 0;
+                foreach (char character in word)
+                    wordWidth += font.GetCharacterInfo(character, out var glyph, fontSize, style) ? glyph.advance : fontSize * 0.55f;
+
+                if (usedWidth > 0 && usedWidth + space + wordWidth > width)
                 {
-                    if (columns + 1 + word.Length > width)
-                    {
-                        result.Append('\n');
-                        columns = 0;
-                    }
-                    else
-                    {
-                        result.Append(' ');
-                        columns++;
-                    }
+                    result.Append('\n');
+                    usedWidth = 0;
                 }
+
+                if (usedWidth > 0)
+                {
+                    result.Append(' ');
+                    usedWidth += space;
+                }
+
                 result.Append(word);
-                columns += word.Length;
+                usedWidth += wordWidth;
             }
         }
+
         return result.ToString();
     }
 }

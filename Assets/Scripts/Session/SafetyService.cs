@@ -112,15 +112,10 @@ public sealed class SafetyService : MonoBehaviour
             return;
         }
 
-        Transform head = playerCamera.transform;
-        Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-        if (forward.sqrMagnitude < 0.0001f)
-            forward = Vector3.forward;
-        panel.transform.SetPositionAndRotation(head.position + forward * 1.1f,
-            Quaternion.LookRotation(forward, Vector3.up));
-        message.text = next == RoomView.Unavailable
-            ? "Комната не видна.\nПроверьте режим смешанной реальности."
-            : "Подключаем режим смешанной реальности…";
+        TableText.PositionPanel(panel.transform, playerCamera.transform, 1.1f);
+        TableText.Fit(message, next == RoomView.Unavailable
+            ? "Комната не видна. Проверьте режим смешанной реальности."
+            : "Подключаем режим смешанной реальности…", 0.52f, 0.105f, 0.006f);
         panel.SetActive(true);
     }
 }

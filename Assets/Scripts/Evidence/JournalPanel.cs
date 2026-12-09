@@ -37,10 +37,12 @@ public sealed class JournalPanel : MonoBehaviour
 
     public void ToggleJournal()
     {
-        if (!session.CanUseJournal || session.IsPaused)
+        if (!session.CanUseJournal || !session.CanSelectChoice)
             return;
 
         journalOpen = !journalOpen;
+        if (journalOpen && evidence.OpenNote != null)
+            evidence.Close();
         page = 0;
         Changed?.Invoke();
     }
@@ -74,7 +76,7 @@ public sealed class JournalPanel : MonoBehaviour
 
     public void Refresh()
     {
-        if (session.IsPaused)
+        if (session.IsPaused || session.ContactTrackingInterrupted)
             return;
 
         if (journalOpen)
@@ -106,8 +108,7 @@ public sealed class JournalPanel : MonoBehaviour
 
     public void ShowAvailableNotes()
     {
-        readingText.characterSize = 0.023f * settings.TextMultiplier;
-        readingText.text = "Выберите записку.";
+        TableText.SetStatus(readingText, "Выберите записку.", settings.TextMultiplier);
         for (int i = 0; i < NoteIds.Length; i++)
         {
             string id = NoteIds[i];
@@ -141,8 +142,7 @@ public sealed class JournalPanel : MonoBehaviour
 
     private void ShowText(string text)
     {
-        readingText.characterSize = 0.0185f * settings.TextMultiplier;
-        readingText.text = TableText.Wrap(text, 46);
+        TableText.SetReading(readingText, text, settings.TextMultiplier);
     }
 
     private void SetCard(int index, string text)

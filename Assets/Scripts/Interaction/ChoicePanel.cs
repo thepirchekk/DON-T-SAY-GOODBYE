@@ -21,6 +21,7 @@ public sealed class ChoicePanel : MonoBehaviour
     [SerializeField] private GameObject choices;
     [SerializeField] private TextMesh status;
     [SerializeField] private TextMesh pauseLabel;
+    [SerializeField] private GameObject journalButton;
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN
     [SerializeField] private Camera editorCamera;
     private bool editorUseHands;
@@ -38,6 +39,9 @@ public sealed class ChoicePanel : MonoBehaviour
         router.ResponseStarted += OnResponseStarted;
         session.OnOverlayChanged += RefreshOverlay;
         session.OnSessionReset += router.ResetInput;
+        session.OnPhaseChanged += OnPhaseChanged;
+        if (sessionMenu != null)
+            sessionMenu.PauseViewChanged += RefreshOverlay;
         if (journal != null)
             journal.Changed += RefreshOverlay;
         if (results != null)
@@ -52,6 +56,9 @@ public sealed class ChoicePanel : MonoBehaviour
         router.ResponseStarted -= OnResponseStarted;
         session.OnOverlayChanged -= RefreshOverlay;
         session.OnSessionReset -= router.ResetInput;
+        session.OnPhaseChanged -= OnPhaseChanged;
+        if (sessionMenu != null)
+            sessionMenu.PauseViewChanged -= RefreshOverlay;
         if (journal != null)
             journal.Changed -= RefreshOverlay;
         if (results != null)
@@ -66,6 +73,29 @@ public sealed class ChoicePanel : MonoBehaviour
             ReadEditorInput();
     }
 #endif
+
+    private void LateUpdate()
+    {
+        if (!choices.activeInHierarchy)
+            return;
+
+        int count = 0;
+        foreach (Transform card in choices.transform)
+            if (card.gameObject.activeSelf)
+                count++;
+
+        const float spacing = 0.064f;
+        float y = spacing * (count - 1) * 0.5f;
+        foreach (Transform card in choices.transform)
+        {
+            if (!card.gameObject.activeSelf)
+                continue;
+            Vector3 position = card.localPosition;
+            position.y = y;
+            card.localPosition = position;
+            y -= spacing;
+        }
+    }
 
     public void SubmitCard(int index)
     {
@@ -105,7 +135,8 @@ public sealed class ChoicePanel : MonoBehaviour
             ritual.Cancel();
         else if (index == -1)
             router.Pause();
-        else if (choices.activeInHierarchy && index < choices.transform.childCount)
+        else if (choices.activeInHierarchy && index >= 0 && index < choices.transform.childCount &&
+            choices.transform.GetChild(index).gameObject.activeSelf)
             router.SelectChoice(index, dialoguePanel != null || contactInput.UsesHands, dialoguePanel == null);
     }
 
@@ -118,11 +149,7 @@ public sealed class ChoicePanel : MonoBehaviour
         choices.SetActive(true);
         panel.SetActive(true);
         contactInput.BeginInput();
-        pauseLabel.text = "Пауза";
-        if (dialoguePanel != null)
-            dialoguePanel.Refresh();
-        else
-            SetDefaultStatus();
+        RefreshOverlay();
     }
 
     private void Hide()
@@ -149,15 +176,17 @@ public sealed class ChoicePanel : MonoBehaviour
 
         questionPending = true;
         responseStarted = false;
-        status.text = $"Вопрос {index + 1} выбран.\nВернитесь к отметке и удерживайте Grip.";
+        TableText.SetStatus(status, $"Вопрос {index + 1} выбран.\nВернитесь к отметке и удерживайте Grip.");
     }
 
     private void OnResponseStarted(int index)
     {
         questionPending = false;
         responseStarted = true;
-        status.text = $"Тестовый ответ на вопрос {index + 1} начался.";
+        TableText.SetStatus(status, $"Тестовый ответ на вопрос {index + 1} начался.");
     }
+
+    private void OnPhaseChanged(GameState _) => RefreshOverlay();
 
     private void RefreshOverlay()
     {
@@ -166,23 +195,26 @@ public sealed class ChoicePanel : MonoBehaviour
 
         bool paused = session.IsPaused;
         choices.SetActive(!paused && !session.ContactTrackingInterrupted);
-        pauseLabel.transform.parent.gameObject.SetActive(!session.IsSafetyPaused || session.CanResume);
-        pauseLabel.text = paused ? "Продолжить" : "Пауза";
+        bool story = session.IsStoryPhase;
+        bool confirming = sessionMenu != null && sessionMenu.IsConfirmingRepeat;
+        pauseLabel.transform.parent.gameObject.SetActive(story && !confirming && (!session.IsSafetyPaused || session.CanResume));
+        TableText.SetCardLabel(pauseLabel, paused ? "Продолжить" : "Пауза");
+        if (journalButton != null)
+            journalButton.SetActive(story && !paused && !session.ContactTrackingInterrupted && !journal.IsShowing);
         if (session.IsSafetyPaused)
-            status.text = TableText.Wrap(session.SafetyNotice, 42) +
-                (session.CanResume ? "\nЗатем выберите «Продолжить»." : "");
+            TableText.SetStatus(status, session.SafetyNotice + (session.CanResume ? "\nВыберите «Продолжить»." : ""));
         else if (session.ContactTrackingInterrupted)
-            status.text = "Связь прервана.\nДождитесь восстановления отслеживания.";
+            TableText.SetStatus(status, "Связь прервана.\nДождитесь восстановления отслеживания.");
         else if (paused)
-            status.text = "Пауза";
+            TableText.SetStatus(status, confirming ? "" : "Пауза");
         else if (journal != null && journal.IsShowing)
             journal.Refresh();
         else if (dialoguePanel != null)
             dialoguePanel.Refresh();
         else if (questionPending)
-            status.text = session.ContactIdle ? "Вопрос выбран. Вернитесь к отметке." : "Вопрос выбран.";
+            TableText.SetStatus(status, session.ContactIdle ? "Вопрос выбран. Вернитесь к отметке." : "Вопрос выбран.");
         else if (responseStarted)
-            status.text = session.ContactIdle ? "Связь прервана. Вернитесь к отметке." : "Тестовый ответ начался.";
+            TableText.SetStatus(status, session.ContactIdle ? "Связь прервана. Вернитесь к отметке." : "Тестовый ответ начался.");
         else
             SetDefaultStatus();
     }
@@ -192,11 +224,11 @@ public sealed class ChoicePanel : MonoBehaviour
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN
         if (editorCamera != null)
         {
-            status.text = "ЛКМ — выбор · Tab — сменить способ ввода\nG — Grip · H — ладонь · I — потеря tracking · Esc — пауза";
+            TableText.SetStatus(status, "ЛКМ — выбор · Tab — сменить способ ввода\nG — Grip · H — ладонь · I — потеря tracking · Esc — пауза");
             return;
         }
 #endif
-        status.text = "Выберите карточку Trigger.\nДля ответа удерживайте Grip над отметкой.";
+        TableText.SetStatus(status, "Выберите карточку Trigger.\nДля ответа удерживайте Grip над отметкой.");
     }
 
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN

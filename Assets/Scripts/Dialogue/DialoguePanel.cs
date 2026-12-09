@@ -85,7 +85,6 @@ public sealed class DialoguePanel : MonoBehaviour
         if (session.IsPaused || session.ContactTrackingInterrupted || (journal != null && journal.IsShowing))
             return;
 
-        subtitle.characterSize = 0.023f * settings.TextMultiplier;
         if (session.State == GameState.Results && results != null)
         {
             results.Refresh();
@@ -95,8 +94,8 @@ public sealed class DialoguePanel : MonoBehaviour
         if (atmosphere != null && atmosphere.BlocksReply)
         {
             ClearCards();
-            subtitle.text = session.ContactIdle ? "Связь прервана. Верните ладонь на отметку."
-                : settings.Subtitles ? TableText.Wrap(atmosphere.Caption, 41) : "";
+            TableText.SetStatus(subtitle, session.ContactIdle ? "Связь прервана. Верните ладонь на отметку."
+                : settings.Subtitles ? atmosphere.Caption : "", settings.TextMultiplier);
             return;
         }
 
@@ -105,7 +104,7 @@ public sealed class DialoguePanel : MonoBehaviour
             SetCard(0, "Начать сеанс");
             SetCard(1, null);
             SetCard(2, null);
-            subtitle.text = TableText.Wrap("Это игра. Все голоса и события постановочные. В любой момент можно открыть паузу.", 41);
+            TableText.SetStatus(subtitle, "Все голоса и события постановочные. Паузу можно открыть в любой момент.", settings.TextMultiplier);
         }
         else if (runner.IsPlaying)
         {
@@ -113,20 +112,20 @@ public sealed class DialoguePanel : MonoBehaviour
             SetCard(0, !training || !runner.OutputComplete ? "Далее" : null);
             SetCard(1, "Повторить");
             SetCard(2, null);
-            string text = settings.Subtitles ? runner.Subtitle : "";
+            string text = settings.Subtitles ? runner.CurrentSubtitle : "";
             if (training)
                 text += "\n\n" + introduction.TrainingInstruction;
-            subtitle.text = TableText.Wrap(text, 41);
+            TableText.SetStatus(subtitle, text.Trim(), settings.TextMultiplier);
             if (session.State == GameState.Ending && results != null)
                 results.AddSkipCard();
         }
         else if (runner.HasPendingNode)
         {
             ClearCards();
-            subtitle.text = "Вопрос выбран.\nВерните ладонь, чтобы услышать ответ.";
+            TableText.SetStatus(subtitle, "Вопрос выбран.\nВерните ладонь, чтобы услышать ответ.", settings.TextMultiplier);
             if (session.State == GameState.Ending && results != null)
             {
-                subtitle.text = "Верните ладонь для эпилога.";
+                TableText.SetStatus(subtitle, "Верните ладонь для эпилога.", settings.TextMultiplier);
                 results.AddSkipCard();
             }
         }
@@ -136,9 +135,9 @@ public sealed class DialoguePanel : MonoBehaviour
             for (int i = 0; i < cards.Length; i++)
                 SetCard(i, i < choices.Count ? choices[i].text :
                     runner.IsOptional && i == choices.Count ? introduction == null ? "Пропустить" : "Открыть N1" : null);
-            subtitle.text = runner.IsOptional ? "Дополнительный вопрос" :
+            TableText.SetStatus(subtitle, runner.IsOptional ? "Дополнительный вопрос" :
                 introduction != null && runner.CurrentNode.id == "D01"
-                    ? "Выберите вопрос, затем положите ладонь на отметку." : "";
+                    ? "Выберите вопрос, затем положите ладонь на отметку." : "", settings.TextMultiplier);
         }
         else
         {
@@ -158,11 +157,11 @@ public sealed class DialoguePanel : MonoBehaviour
             if (runner.IsFinished && introduction != null && introduction.HasUnlockedN1)
             {
                 SetCard(0, "Открыть N1");
-                subtitle.text = "Рабочая карточка появилась\nу правой кромки доски.";
+                TableText.SetStatus(subtitle, "Рабочая карточка появилась\nу правой кромки доски.", settings.TextMultiplier);
             }
             else
             {
-                subtitle.text = runner.IsFinished ? "Знакомство завершено." : "";
+                TableText.SetStatus(subtitle, runner.IsFinished ? "Знакомство завершено." : "", settings.TextMultiplier);
             }
         }
     }

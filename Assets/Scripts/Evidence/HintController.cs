@@ -21,7 +21,7 @@ public sealed class HintController : MonoBehaviour
     private bool manual;
 
     public bool Available => session.State == GameState.Investigation && !session.IsPaused &&
-        !journal.IsJournalOpen && !dialogue.IsPlaying && !dialogue.HasPendingNode &&
+        !journal.IsShowing && !session.ContactTrackingInterrupted && !dialogue.IsPlaying && !dialogue.HasPendingNode &&
         !atmosphere.BlocksReply && !string.IsNullOrEmpty(target);
 
     public string HighlightedNote => Available && (manual || session.CanAdvanceStory) && stage > 0 ? target : null;
@@ -111,9 +111,8 @@ public sealed class HintController : MonoBehaviour
         if (visible)
         {
             string question = stage == 2 ? dialogue.ChoiceText(evidence.Find(target).correctChoiceId) : null;
-            hintText.characterSize = 0.018f * settings.TextMultiplier;
-            hintText.text = question == null ? target + "\n" + TableText.Wrap(instruction.text, 52) :
-                target + "\n" + TableText.Wrap(question, 52);
+            TableText.Fit(hintText, target + " · " + (question ?? instruction.text),
+                0.61f, 0.092f, 0.0045f * settings.TextMultiplier);
         }
         Changed?.Invoke();
     }

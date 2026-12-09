@@ -64,7 +64,7 @@ public sealed class EvidenceController : MonoBehaviour
 
     public bool Open(string id)
     {
-        if (session.State != GameState.Investigation || session.IsSafetyPaused || Status(id) == EvidenceState.Hidden)
+        if (session.State != GameState.Investigation || !session.CanSelectChoice || Status(id) == EvidenceState.Hidden)
             return false;
 
         EvidenceDefinition item = Find(id);

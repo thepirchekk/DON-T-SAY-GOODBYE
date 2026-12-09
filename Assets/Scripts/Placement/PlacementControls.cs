@@ -30,15 +30,7 @@ public sealed class PlacementControls : MonoBehaviour
     {
         bool visible = phase == GameState.Placement && Application.platform == RuntimePlatform.Android;
         if (visible)
-        {
-            Transform head = playerCamera.transform;
-            Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-            if (forward.sqrMagnitude < 0.001f)
-                forward = Vector3.forward;
-            Vector3 left = Vector3.Cross(forward, Vector3.up);
-            panel.transform.SetPositionAndRotation(head.position + forward * 1.12f + left * 0.38f - Vector3.up * 0.18f,
-                Quaternion.LookRotation(forward, Vector3.up));
-        }
+            TableText.PositionPanel(panel.transform, playerCamera.transform, 1.18f, -0.085f);
         panel.SetActive(visible);
     }
 }

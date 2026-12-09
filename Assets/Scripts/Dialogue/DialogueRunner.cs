@@ -45,6 +45,7 @@ public sealed class DialogueRunner : MonoBehaviour
     public bool IsFinished => dialogueFinished && currentNode == null;
     public bool IsOptional => currentNode != null && currentNode.id == optionalNodeId;
     public string Subtitle { get; private set; } = "";
+    public string CurrentSubtitle { get; private set; } = "";
     public bool OutputComplete => activeNode != null && textComplete && !planchette.IsPlaying;
     public IReadOnlyList<DialogueChoice> Options => options;
     public bool CanBeginEvidenceDialogue => session.State == GameState.Investigation &&
@@ -96,7 +97,8 @@ public sealed class DialogueRunner : MonoBehaviour
         if (pendingReassurance && activeNode != null)
         {
             pendingReassurance = false;
-            Subtitle += "\n\nАнна: Так можно. Убрать руку — не значит согласиться";
+            CurrentSubtitle = "Анна: Так можно. Убрать руку — не значит согласиться";
+            Subtitle += "\n\n" + CurrentSubtitle;
             remainingSegment = Mathf.Max(remainingSegment, 1.3f);
             Changed?.Invoke();
         }
@@ -235,7 +237,7 @@ public sealed class DialogueRunner : MonoBehaviour
         prefix = null;
         pausedPlayback = textComplete = false;
         pendingCommand = OutputCommand.None;
-        Subtitle = "";
+        Subtitle = CurrentSubtitle = "";
         voice.Stop();
         planchette.ResetAnimation();
         Changed?.Invoke();
@@ -301,7 +303,7 @@ public sealed class DialogueRunner : MonoBehaviour
             string.IsNullOrEmpty(choice.nextId) ? completed.nextId : choice.nextId;
         activeNode = null;
         selectedChoice = null;
-        Subtitle = "";
+        Subtitle = CurrentSubtitle = "";
         if (choice.kind == DialogueChoice.Kind.Dangerous && choice.oncePerSession &&
             !session.Data.dangerAskedIds.Contains(choice.id))
         {
@@ -344,7 +346,7 @@ public sealed class DialogueRunner : MonoBehaviour
         pendingNode = null;
         activeNode = node;
         segmentIndex = 0;
-        Subtitle = "";
+        Subtitle = CurrentSubtitle = "";
         textComplete = false;
         pausedPlayback = false;
         segments = selectedChoice.replyOverride is { Length: > 0 } ? selectedChoice.replyOverride :
@@ -397,7 +399,8 @@ public sealed class DialogueRunner : MonoBehaviour
     {
         if (Subtitle.Length > 0)
             Subtitle += "\n\n";
-        Subtitle += $"{segment.speaker}: {segment.text}";
+        CurrentSubtitle = $"{segment.speaker}: {segment.text}";
+        Subtitle += CurrentSubtitle;
     }
 
     private void OnPhaseChanged(GameState phase)
@@ -408,7 +411,7 @@ public sealed class DialogueRunner : MonoBehaviour
             {
                 pendingNode = activeNode;
                 activeNode = null;
-                Subtitle = "";
+                Subtitle = CurrentSubtitle = "";
                 pendingCommand = OutputCommand.None;
                 voice.Stop();
                 Changed?.Invoke();
@@ -444,7 +447,7 @@ public sealed class DialogueRunner : MonoBehaviour
         pendingCommand = OutputCommand.None;
         dialogueFinished = pausedPlayback = textComplete = evidenceDialogue = scriptedDialogue = false;
         pendingReassurance = false;
-        Subtitle = "";
+        Subtitle = CurrentSubtitle = "";
         voice.Stop();
         planchette.ResetAnimation();
         Changed?.Invoke();

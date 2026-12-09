@@ -9,7 +9,7 @@ public sealed class TablePlacementController : MonoBehaviour
     private const float VerticalSpeed = 0.12f;
     private const float RotationSpeed = 65f;
     private const string SafetyText =
-        "Уберите со стола лишние предметы.\nПроверьте, что вся рамка находится\nна поверхности. Не двигайте стол во время игры.";
+        "Уберите лишнее. Не двигайте стол.\nВся рамка должна быть на столе.";
 
     [SerializeField] private RoomPlacementService placement;
     [SerializeField] private SessionController session;
@@ -25,6 +25,7 @@ public sealed class TablePlacementController : MonoBehaviour
     private float planeHeight;
     private bool hasInitialHeight;
     private string feedback;
+    private string displayedInstructions;
     private OVRInput.Controller activeController = OVRInput.Controller.RTouch;
     private int placementStartFrame;
     private bool horizontalHeld;
@@ -51,11 +52,13 @@ public sealed class TablePlacementController : MonoBehaviour
             hasInitialHeight = false;
             horizontalHeld = false;
             feedback = null;
+            TableText.PositionPanel(instructions.transform, playerCamera.transform, 1.18f, 0.15f);
+            UpdateInstructions();
         }
         else
             rayView.enabled = false;
 
-        instructions.gameObject.SetActive(phase == GameState.Placement || session.IsStoryPhase);
+        instructions.gameObject.SetActive(phase == GameState.Placement);
     }
 
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN
@@ -64,21 +67,12 @@ public sealed class TablePlacementController : MonoBehaviour
         rig.enabled = false;
         if (editorTable != null)
         {
+            playerCamera.fieldOfView = 45f;
             playerCamera.transform.SetPositionAndRotation(new Vector3(0, 0.20f, -0.45f),
                 Quaternion.Euler(19, 0, 0));
         }
     }
 #endif
-
-    private void Start()
-    {
-        Transform head = playerCamera.transform;
-        Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-        instructions.transform.SetPositionAndRotation(
-            head.position + forward * 1.15f + Vector3.up * 0.12f,
-            Quaternion.LookRotation(forward, Vector3.up));
-        UpdateInstructions();
-    }
 
     private void Update()
     {
@@ -306,10 +300,10 @@ public sealed class TablePlacementController : MonoBehaviour
         desktop = editorTable != null;
 #endif
         string controls = desktop
-            ? "ЛКМ — поверхность · Стрелки — высота и поворот\nEnter — рамка помещается · R — разместить заново"
+            ? "ЛКМ — поставить рамку · Enter — подтвердить\nСтрелки — настроить · R — начать заново"
             : contact.UsesHands
-                ? "Pinch — выбрать поверхность лучом.\nВысота, поворот и подтверждение — на карточках."
-                : "Trigger — поверхность · Стик — высота и поворот\nA/X — рамка помещается · B/Y — ручное размещение";
+                ? "Укажите стол щипком.\nДля настройки используйте кнопки под подсказкой."
+                : "Trigger — поставить рамку · A/X — подтвердить\nСтик — настроить · B/Y — вручную";
         string restart = desktop ? "R" : "B/Y";
         string message = placement.IsConfirmed
             ? $"Доска размещена.\n{restart} — разместить заново."
@@ -318,7 +312,10 @@ public sealed class TablePlacementController : MonoBehaviour
                 : $"{SafetyText}\n\n{controls}\n{feedback}";
         if (!string.IsNullOrEmpty(placement.PlacementNotice))
             message += "\n" + placement.PlacementNotice;
-        if (instructions.text != message)
-            instructions.text = message;
+        if (displayedInstructions == message)
+            return;
+
+        displayedInstructions = message;
+        TableText.Fit(instructions, message.Trim(), 0.61f, 0.24f, 0.0061f);
     }
 }

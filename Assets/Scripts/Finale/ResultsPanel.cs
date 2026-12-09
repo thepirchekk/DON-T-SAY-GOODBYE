@@ -53,8 +53,10 @@ public sealed class ResultsPanel : MonoBehaviour
         cards[2].SetActive(false);
         TableText.SetCardLabel(labels[0], "В меню");
         string unlocked = string.Join(", ", endings.UnlockedTitles());
-        status.characterSize = 0.022f * settings.TextMultiplier;
-        status.text = TableText.Wrap(endings.Result.title + "\n" + endings.Result.resultText + "\n\nОткрытые концовки\n" + unlocked, 43);
+        string summary = endings.Result.title + "\n" + endings.Result.resultText;
+        if (!string.IsNullOrEmpty(unlocked))
+            summary += "\n\nОткрытые концовки: " + unlocked;
+        TableText.SetReading(status, summary, settings.TextMultiplier);
     }
 
     private void OnPhaseChanged(GameState phase)
@@ -70,12 +72,7 @@ public sealed class ResultsPanel : MonoBehaviour
         bool show = session.State == GameState.Menu && !session.PassthroughBlocked;
         if (show && !menu.activeSelf)
         {
-            var head = playerCamera.transform;
-            Vector3 direction = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-            if (direction.sqrMagnitude < 0.0001f)
-                direction = Vector3.forward;
-            menu.transform.SetPositionAndRotation(head.position + direction * 1.15f - Vector3.up * 0.08f,
-                Quaternion.LookRotation(direction, Vector3.up));
+            TableText.PositionPanel(menu.transform, playerCamera.transform, 1.15f, 0.135f);
             menu.SetActive(true);
         }
         else if (!show && menu.activeSelf)
