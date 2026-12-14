@@ -77,13 +77,12 @@ public sealed class RitualPanel : MonoBehaviour
                 break;
             case RitualStep.ChooseNote:
                 TableText.SetStatus(status, string.IsNullOrEmpty(ritual.Notice) ? "Выберите записку Ильи." : ritual.Notice, settings.TextMultiplier);
-                SetCard(0, "N1 — Рабочая карточка");
-                SetCard(1, "N2 — Личная записка");
-                SetCard(2, "N3 — Последняя инструкция");
+                for (int i = 0; i < 3; i++)
+                    SetCard(i, EvidenceController.SelectionLabel(i));
                 break;
             case RitualStep.PlaceNote:
                 TableText.SetStatus(status, "Выберите подсвеченный круг.", settings.TextMultiplier);
-                SetCard(0, "Положить N2 в круг");
+                SetCard(0, "Положить записку в круг");
                 break;
             case RitualStep.MovingNote:
                 TableText.SetStatus(status, "Записка перемещается в круг.", settings.TextMultiplier);
@@ -98,10 +97,10 @@ public sealed class RitualPanel : MonoBehaviour
                 SetCard(0, invite ? "ДА" : "ПРОЩАЙ");
                 break;
             case RitualStep.AwaitingEpilogue:
-                TableText.SetStatus(status, "Выбор принят. Верните ладонь для эпилога.", settings.TextMultiplier);
+                TableText.SetStatus(status, "Выбор принят. Восстановите контакт для эпилога.", settings.TextMultiplier);
                 break;
             default:
-                TableText.SetStatus(status, "Верните ладонь, чтобы услышать ответ.", settings.TextMultiplier);
+                TableText.SetStatus(status, "Восстановите контакт, чтобы услышать ответ.", settings.TextMultiplier);
                 break;
         }
     }

@@ -41,6 +41,14 @@ public sealed class EvidenceController : MonoBehaviour
 
     public EvidenceState Status(string id) => states.TryGetValue(id, out var state) ? state : EvidenceState.Hidden;
 
+    public static string SelectionLabel(int index) => index switch
+    {
+        0 => "Выбрать первую записку",
+        1 => "Выбрать вторую записку",
+        2 => "Выбрать третью записку",
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
+
     public EvidenceDefinition Find(string id)
     {
         foreach (var slot in slots)

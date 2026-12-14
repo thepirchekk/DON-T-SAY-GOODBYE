@@ -61,16 +61,18 @@ public sealed class ResultsPanel : MonoBehaviour
 
     private void OnPhaseChanged(GameState phase)
     {
-        RefreshMenu();
+        RefreshMenu(reposition: true);
         if (phase is GameState.Menu or GameState.Placement)
             contact.BeginInput();
         Notify();
     }
 
-    private void RefreshMenu()
+    private void RefreshMenu() => RefreshMenu(reposition: false);
+
+    private void RefreshMenu(bool reposition)
     {
         bool show = session.State == GameState.Menu && !session.PassthroughBlocked;
-        if (show && !menu.activeSelf)
+        if (show && (reposition || !menu.activeSelf))
         {
             TableText.PositionPanel(menu.transform, playerCamera.transform, 1.15f, 0.135f);
             menu.SetActive(true);

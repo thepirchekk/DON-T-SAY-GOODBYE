@@ -16,9 +16,12 @@ public sealed class IntroductionFlow : MonoBehaviour
     public bool AwaitingIntro => session.State == GameState.Introduction && !Acknowledged;
     public bool IsTraining => dialogue.IsPlaying && dialogue.CurrentNode != null &&
         dialogue.CurrentNode.id == "D01" && training != TrainingStep.Complete;
-    public string TrainingInstruction => training == TrainingStep.RemoveContact
-        ? "Снимите ладонь с отметки."
-        : training == TrainingStep.RestoreContact ? "Верните ладонь, чтобы продолжить." : "";
+    public string TrainingInstruction(bool usesHands) => training switch
+    {
+        TrainingStep.RemoveContact => usesHands ? "Снимите ладонь с отметки." : "Отпустите Grip.",
+        TrainingStep.RestoreContact => usesHands ? "Верните ладонь на отметку." : "Снова зажмите Grip над отметкой.",
+        _ => ""
+    };
 
     public event System.Action Changed;
     public event System.Action N1Requested;

@@ -10,6 +10,7 @@ public sealed class JournalPanel : MonoBehaviour
     [SerializeField] private GameObject[] cards;
     [SerializeField] private TextMesh[] labels;
     [SerializeField] private TextMesh readingText;
+    [SerializeField] private TextMesh noteReadingText;
     [SerializeField] private HintController hints;
     [SerializeField] private SettingsStore settings;
 
@@ -77,7 +78,10 @@ public sealed class JournalPanel : MonoBehaviour
     public void Refresh()
     {
         if (session.IsPaused || session.ContactTrackingInterrupted)
+        {
+            HideReading();
             return;
+        }
 
         if (journalOpen)
         {
@@ -91,7 +95,7 @@ public sealed class JournalPanel : MonoBehaviour
         }
         else if (evidence.OpenNote is EvidenceDefinition note)
         {
-            ShowText(evidence.ShowsBack ? note.title + "\n" + note.id : note.title + "\n\n" + note.text);
+            ShowText(evidence.ShowsBack ? note.title : note.title + "\n\n" + note.text);
             string action = evidence.Status(note.id) == EvidenceController.EvidenceState.Available
                 ? "Я прочитал"
                 : investigation != null && investigation.CanPresent ? "Предъявить" : null;
@@ -108,12 +112,13 @@ public sealed class JournalPanel : MonoBehaviour
 
     public void ShowAvailableNotes()
     {
+        HideReading();
         TableText.SetStatus(readingText, "Выберите записку.", settings.TextMultiplier);
         for (int i = 0; i < NoteIds.Length; i++)
         {
             string id = NoteIds[i];
             string marker = hints.HighlightedNote == id ? "→ " : "";
-            SetCard(i, evidence.Status(id) == EvidenceController.EvidenceState.Hidden ? null : $"{marker}Открыть {id}");
+            SetCard(i, evidence.Status(id) == EvidenceController.EvidenceState.Hidden ? null : marker + EvidenceController.SelectionLabel(i));
         }
     }
 
@@ -142,8 +147,12 @@ public sealed class JournalPanel : MonoBehaviour
 
     private void ShowText(string text)
     {
-        TableText.SetReading(readingText, text, settings.TextMultiplier);
+        readingText.text = "";
+        noteReadingText.gameObject.SetActive(true);
+        TableText.SetReading(noteReadingText, text, settings.TextMultiplier);
     }
+
+    public void HideReading() => noteReadingText.gameObject.SetActive(false);
 
     private void SetCard(int index, string text)
     {
@@ -165,6 +174,7 @@ public sealed class JournalPanel : MonoBehaviour
     {
         journalOpen = false;
         page = 0;
+        HideReading();
         Changed?.Invoke();
     }
 }

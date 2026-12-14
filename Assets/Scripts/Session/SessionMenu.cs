@@ -12,6 +12,7 @@ public sealed class SessionMenu : MonoBehaviour
     [SerializeField] private TextMesh checkpointNotice;
     [SerializeField] private TextMesh[] settingLabels;
     [SerializeField] private GameObject pauseActions;
+    [SerializeField] private GameObject pauseTitle;
     [SerializeField] private GameObject repeatConfirmation;
 
     private bool settingsOpen;
@@ -137,7 +138,7 @@ public sealed class SessionMenu : MonoBehaviour
         SetLabel(6, settings.LeftHanded ? "Ведущая рука\nЛевая" : "Ведущая рука\nПравая");
     }
 
-    private void SetLabel(int index, string value) => TableText.SetCardLabel(settingLabels[index], value);
+    private void SetLabel(int index, string value) => TableText.SetCardLabel(settingLabels[index], value, 0.0075f);
 
     private void RefreshPause()
     {
@@ -146,6 +147,7 @@ public sealed class SessionMenu : MonoBehaviour
 
         bool showActions = session.IsStoryPhase && session.IsPaused;
         pauseActions.SetActive(showActions && !confirming);
+        pauseTitle.SetActive(!session.IsSafetyPaused && !session.ContactTrackingInterrupted);
         repeatConfirmation.SetActive(showActions && confirming);
     }
 

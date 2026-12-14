@@ -15,8 +15,16 @@ public sealed class DialoguePanel : MonoBehaviour
     [SerializeField] private SettingsStore settings;
     [SerializeField] private HintController hints;
 
+    private ContactInput contact;
+    private string ContactPrompt => contact.UsesHands
+        ? "Положите ладонь на отметку."
+        : "Держите контроллер на 5–15 см над отметкой и зажмите Grip.";
+
+    private void Awake() => contact = GetComponent<ContactInput>();
+
     private void OnEnable()
     {
+        contact.InputSourceChanged += Refresh;
         runner.Changed += Refresh;
         if (atmosphere != null)
             atmosphere.Changed += Refresh;
@@ -29,6 +37,7 @@ public sealed class DialoguePanel : MonoBehaviour
 
     private void OnDisable()
     {
+        contact.InputSourceChanged -= Refresh;
         runner.Changed -= Refresh;
         if (atmosphere != null)
             atmosphere.Changed -= Refresh;
@@ -94,7 +103,7 @@ public sealed class DialoguePanel : MonoBehaviour
         if (atmosphere != null && atmosphere.BlocksReply)
         {
             ClearCards();
-            TableText.SetStatus(subtitle, session.ContactIdle ? "Связь прервана. Верните ладонь на отметку."
+            TableText.SetStatus(subtitle, session.ContactIdle ? $"Связь прервана. {ContactPrompt}"
                 : settings.Subtitles ? atmosphere.Caption : "", settings.TextMultiplier);
             return;
         }
@@ -114,7 +123,7 @@ public sealed class DialoguePanel : MonoBehaviour
             SetCard(2, null);
             string text = settings.Subtitles ? runner.CurrentSubtitle : "";
             if (training)
-                text += "\n\n" + introduction.TrainingInstruction;
+                text += "\n\n" + introduction.TrainingInstruction(contact.UsesHands);
             TableText.SetStatus(subtitle, text.Trim(), settings.TextMultiplier);
             if (session.State == GameState.Ending && results != null)
                 results.AddSkipCard();
@@ -122,10 +131,10 @@ public sealed class DialoguePanel : MonoBehaviour
         else if (runner.HasPendingNode)
         {
             ClearCards();
-            TableText.SetStatus(subtitle, "Вопрос выбран.\nВерните ладонь, чтобы услышать ответ.", settings.TextMultiplier);
+            TableText.SetStatus(subtitle, $"Вопрос выбран.\n{ContactPrompt}", settings.TextMultiplier);
             if (session.State == GameState.Ending && results != null)
             {
-                TableText.SetStatus(subtitle, "Верните ладонь для эпилога.", settings.TextMultiplier);
+                TableText.SetStatus(subtitle, $"Эпилог.\n{ContactPrompt}", settings.TextMultiplier);
                 results.AddSkipCard();
             }
         }
@@ -134,10 +143,10 @@ public sealed class DialoguePanel : MonoBehaviour
             var choices = runner.Options;
             for (int i = 0; i < cards.Length; i++)
                 SetCard(i, i < choices.Count ? choices[i].text :
-                    runner.IsOptional && i == choices.Count ? introduction == null ? "Пропустить" : "Открыть N1" : null);
+                    runner.IsOptional && i == choices.Count ? introduction == null ? "Пропустить" : EvidenceController.SelectionLabel(0) : null);
             TableText.SetStatus(subtitle, runner.IsOptional ? "Дополнительный вопрос" :
                 introduction != null && runner.CurrentNode.id == "D01"
-                    ? "Выберите вопрос, затем положите ладонь на отметку." : "", settings.TextMultiplier);
+                    ? $"Выберите вопрос. {ContactPrompt}" : "", settings.TextMultiplier);
         }
         else
         {
@@ -156,7 +165,7 @@ public sealed class DialoguePanel : MonoBehaviour
             ClearCards();
             if (runner.IsFinished && introduction != null && introduction.HasUnlockedN1)
             {
-                SetCard(0, "Открыть N1");
+                SetCard(0, EvidenceController.SelectionLabel(0));
                 TableText.SetStatus(subtitle, "Рабочая карточка появилась\nу правой кромки доски.", settings.TextMultiplier);
             }
             else

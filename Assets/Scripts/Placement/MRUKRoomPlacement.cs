@@ -55,6 +55,7 @@ public sealed class MRUKRoomPlacement : MonoBehaviour
         }
 
         permissionRequested = true;
+        placement.ReportPlacementNotice("Разрешите доступ к пространственным данным для поиска стола.");
         var callbacks = new PermissionCallbacks();
         callbacks.PermissionGranted += _ =>
         {
@@ -73,6 +74,7 @@ public sealed class MRUKRoomPlacement : MonoBehaviour
     {
         try
         {
+            placement.ReportPlacementNotice("Загружаем модель комнаты…");
             if (!roomKit.IsInitialized)
             {
                 if (loading == null || loading.IsCompleted)
@@ -110,12 +112,19 @@ public sealed class MRUKRoomPlacement : MonoBehaviour
 
             Transform head = playerCamera.transform;
             if (RoomTableFilter.TryChoose(surfaces, new Pose(head.position, head.rotation), out var candidate))
-                placement.OfferAutomaticPlacement(candidate);
+            {
+                if (placement.OfferAutomaticPlacement(candidate))
+                {
+                    placement.ReportPlacementNotice(null);
+                    Debug.Log("RoomPlacement: Table found in room model.", this);
+                }
+            }
             else
                 Fallback(FallbackReason.NoSuitableTable);
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Debug.LogException(error, this);
             if (IsCurrent(version))
                 Fallback(FallbackReason.DeviceLoadFailed);
         }
@@ -169,5 +178,15 @@ public sealed class MRUKRoomPlacement : MonoBehaviour
     private void Fallback(FallbackReason reason)
     {
         Debug.Log($"RoomPlacement fallback: {reason}", this);
+        if (reason == FallbackReason.EditorManual)
+            return;
+
+        placement.ReportPlacementNotice(reason switch
+        {
+            FallbackReason.ScenePermissionDenied => "Доступ к данным комнаты закрыт. Укажите стол вручную.",
+            FallbackReason.NoRoomModel => "Нет модели комнаты. Укажите стол вручную или настройте пространство в Quest.",
+            FallbackReason.NoSuitableTable => "Подходящий стол не найден. Укажите поверхность вручную.",
+            _ => "Не удалось загрузить комнату. Укажите стол вручную."
+        });
     }
 }

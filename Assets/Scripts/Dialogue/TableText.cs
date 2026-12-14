@@ -6,13 +6,15 @@ public static class TableText
 {
     // TextMesh uses one tenth of a world unit per font pixel at characterSize 1.
     private const float FontPixelScale = 0.1f;
+    public static readonly Color32 HeadingColor = new(226, 156, 174, 255);
+    private static readonly string HeadingTag = $"<color=#{ColorUtility.ToHtmlStringRGB(HeadingColor)}>";
 
-    public static void SetCardLabel(TextMesh label, string text)
+    public static void SetCardLabel(TextMesh label, string text, float characterSize = 0.0065f)
     {
         BoxCollider face = label.transform.parent.GetComponentInChildren<BoxCollider>(true);
         Vector3 size = face == null ? new Vector3(0.15f, 0.06f, 0f)
             : Vector3.Scale(face.size, face.transform.localScale);
-        Fit(label, text, size.x - 0.027f, size.y - 0.013f, 0.0065f);
+        Fit(label, text, size.x - 0.027f, size.y - 0.013f, characterSize);
     }
 
     public static void SetStatus(TextMesh label, string text, float multiplier = 1f)
@@ -24,10 +26,12 @@ public static class TableText
     public static void SetReading(TextMesh label, string text, float multiplier)
     {
         label.alignment = TextAlignment.Left;
-        Fit(label, text, 0.61f, 0.183f, 0.0055f * multiplier);
+        label.richText = true;
+        Fit(label, text, 0.61f, 0.183f, 0.0055f * multiplier, highlightHeading: true);
     }
 
-    public static void Fit(TextMesh label, string text, float width, float height, float characterSize)
+    public static void Fit(TextMesh label, string text, float width, float height, float characterSize,
+        bool highlightHeading = false)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -38,7 +42,7 @@ public static class TableText
         Font font = label.font;
         font.RequestCharactersInTexture(text + " ", label.fontSize, label.fontStyle);
         Renderer renderer = label.GetComponent<Renderer>();
-        SetWrapped(label, text, width, characterSize);
+        SetWrapped(label, text, width, characterSize, highlightHeading);
         Vector3 bounds = renderer.localBounds.size;
         if (bounds.x <= width && bounds.y <= height)
             return;
@@ -50,20 +54,20 @@ public static class TableText
         for (int step = 0; step < 6; step++)
         {
             float candidate = (low + high) * 0.5f;
-            SetWrapped(label, text, width, candidate);
+            SetWrapped(label, text, width, candidate, highlightHeading);
             bounds = renderer.localBounds.size;
             if (bounds.x <= width && bounds.y <= height)
                 low = candidate;
             else
                 high = candidate;
         }
-        SetWrapped(label, text, width, low);
+        SetWrapped(label, text, width, low, highlightHeading);
     }
 
-    private static void SetWrapped(TextMesh label, string text, float width, float characterSize)
+    private static void SetWrapped(TextMesh label, string text, float width, float characterSize, bool highlightHeading)
     {
         label.characterSize = characterSize;
-        label.text = Wrap(label, text, width / (characterSize * FontPixelScale));
+        label.text = Wrap(label, text, width / (characterSize * FontPixelScale), highlightHeading);
     }
 
     public static void PositionPanel(Transform panel, Transform head, float distance, float verticalOffset = 0f)
@@ -76,7 +80,7 @@ public static class TableText
         panel.SetPositionAndRotation(head.position + rotation * new Vector3(0f, verticalOffset, distance), rotation);
     }
 
-    private static string Wrap(TextMesh label, string text, float width)
+    private static string Wrap(TextMesh label, string text, float width, bool highlightHeading)
     {
         Font font = label.font;
         int fontSize = label.fontSize;
@@ -89,6 +93,9 @@ public static class TableText
         {
             if (i > 0)
                 result.Append('\n');
+            bool isHeading = highlightHeading && i == 0;
+            if (isHeading)
+                result.Append(HeadingTag);
             float usedWidth = 0;
             foreach (string word in paragraphs[i].Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -111,6 +118,8 @@ public static class TableText
                 result.Append(word);
                 usedWidth += wordWidth;
             }
+            if (isHeading)
+                result.Append("</color>");
         }
 
         return result.ToString();

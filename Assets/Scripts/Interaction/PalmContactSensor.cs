@@ -7,7 +7,8 @@ public sealed class PalmContactSensor : MonoBehaviour
     [SerializeField] private Transform boardRoot;
     [SerializeField] private Transform contactMark;
 
-    public bool IsTracked => hand.IsTrackedDataValid && hand.IsHighConfidence;
+    public bool HasTrackedPose => hand.IsTrackedDataValid;
+    public bool IsTracked => HasTrackedPose && hand.IsHighConfidence;
     public bool PinchHeld => hand.GetIndexFingerIsPinching();
 
     public bool TryGetPointer(out Ray ray)

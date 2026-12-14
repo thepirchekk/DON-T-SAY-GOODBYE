@@ -3,6 +3,7 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public sealed class ContactInput : MonoBehaviour
 {
+    private const OVRInput.RawButton IndexTriggers = OVRInput.RawButton.LIndexTrigger | OVRInput.RawButton.RIndexTrigger;
     private enum Source { None, Controllers, Hands }
 
     [SerializeField] private ContactConfig config = new();
@@ -32,6 +33,7 @@ public sealed class ContactInput : MonoBehaviour
 
     public ContactGate Gate => gate;
     public bool UsesHands => source == Source.Hands;
+    public event System.Action InputSourceChanged;
     public event System.Action TrackedContactWithdrawn;
 
     public bool IsOverContactMark(Vector3 point) =>
@@ -101,6 +103,7 @@ public sealed class ContactInput : MonoBehaviour
             gate.Reset();
             source = mode;
             editorContactArmed = false;
+            InputSourceChanged?.Invoke();
         }
 
         editorContactArmed |= !held;
@@ -124,10 +127,18 @@ public sealed class ContactInput : MonoBehaviour
         }
 
         var active = OVRInput.GetActiveController();
-        bool handMode = (active & (OVRInput.Controller.LHand | OVRInput.Controller.RHand)) != 0;
+        bool controllerAction = (active & OVRInput.Controller.Touch) != 0 &&
+            (OVRInput.Get(IndexTriggers) || !ControllerContactSensor.GripsReleased ||
+                OVRInput.GetControllerIsInHandState(OVRInput.Hand.HandLeft) == OVRInput.ControllerInHandState.ControllerInHand ||
+                OVRInput.GetControllerIsInHandState(OVRInput.Hand.HandRight) == OVRInput.ControllerInHandState.ControllerInHand);
+        bool handMode = !controllerAction && (leftPalm.HasTrackedPose || rightPalm.HasTrackedPose ||
+            (active & OVRInput.Controller.Hands) != 0);
         Source nextSource = handMode ? Source.Hands : Source.Controllers;
         if (source != nextSource)
+        {
+            Debug.Log($"Input mode: {nextSource}. Active device: {active}.");
             ChangeSource(nextSource);
+        }
 
         if (source == Source.Hands)
             UpdateHands();
@@ -139,14 +150,14 @@ public sealed class ContactInput : MonoBehaviour
     {
         if (!controllerReady)
         {
-            controllerReady = !OVRInput.Get(OVRInput.RawButton.LIndexTrigger | OVRInput.RawButton.RIndexTrigger |
-                OVRInput.RawButton.LHandTrigger | OVRInput.RawButton.RHandTrigger);
+            controllerReady = !OVRInput.Get(IndexTriggers) && ControllerContactSensor.GripsReleased;
             controllerInteractors.SetActive(controllerReady);
         }
-        bool contact = false;
+        bool insideEntry = false;
+        bool insideExit = false;
         bool valid = session.IsStoryPhase && controllerReady &&
-            controllerContact.Sample(config, settings.LeftHanded, ref contactController, out contact);
-        UpdateGate(valid, contact, contact, true);
+            controllerContact.Sample(config, settings.LeftHanded, ref contactController, out insideEntry, out insideExit);
+        UpdateGate(valid, insideEntry, insideExit, true);
         if (gate.State is ContactGate.ContactState.NoContact or ContactGate.ContactState.ContactIdle)
             contactController = OVRInput.Controller.None;
     }
@@ -190,6 +201,7 @@ public sealed class ContactInput : MonoBehaviour
 
     private void ChangeSource(Source next)
     {
+        bool changed = source != next;
         controllerInteractors.SetActive(false);
         leftInteractors.SetActive(false);
         rightInteractors.SetActive(false);
@@ -201,6 +213,8 @@ public sealed class ContactInput : MonoBehaviour
         gate.Reset();
         router.SetContact(false);
         session.SetContactTrackingInterrupted(false);
+        if (changed)
+            InputSourceChanged?.Invoke();
     }
 
     private void ResetContactCycle(bool _) => ChangeSource(Source.None);

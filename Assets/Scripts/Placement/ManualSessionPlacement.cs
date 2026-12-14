@@ -2,7 +2,7 @@ using UnityEngine;
 
 public sealed class ManualSessionPlacement
 {
-    public static readonly Vector2 RequiredArea = new(0.70f, 0.45f);
+    public static readonly Vector2 RequiredArea = new(0.70f, 0.60f);
 
     public bool HasSurface { get; private set; }
     public bool IsConfirmed { get; private set; }

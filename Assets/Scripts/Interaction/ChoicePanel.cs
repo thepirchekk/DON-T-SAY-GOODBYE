@@ -195,6 +195,8 @@ public sealed class ChoicePanel : MonoBehaviour
 
         bool paused = session.IsPaused;
         choices.SetActive(!paused && !session.ContactTrackingInterrupted);
+        if (journal != null && (paused || session.ContactTrackingInterrupted || !journal.IsShowing))
+            journal.HideReading();
         bool story = session.IsStoryPhase;
         bool confirming = sessionMenu != null && sessionMenu.IsConfirmingRepeat;
         pauseLabel.transform.parent.gameObject.SetActive(story && !confirming && (!session.IsSafetyPaused || session.CanResume));
@@ -206,7 +208,7 @@ public sealed class ChoicePanel : MonoBehaviour
         else if (session.ContactTrackingInterrupted)
             TableText.SetStatus(status, "Связь прервана.\nДождитесь восстановления отслеживания.");
         else if (paused)
-            TableText.SetStatus(status, confirming ? "" : "Пауза");
+            TableText.SetStatus(status, sessionMenu == null ? "Пауза" : "");
         else if (journal != null && journal.IsShowing)
             journal.Refresh();
         else if (dialoguePanel != null)
